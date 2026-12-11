@@ -32,9 +32,12 @@ From the repository root:
 npm run lint
 npm run typecheck
 
-# Engine toll rules and one app invite parser test, respectively:
+# Engine: toll rules
 node --test packages/engine/test/toll.test.ts
+# App: invite parser
 node --test --test-name-pattern='native invite intake' packages/app/test/invite-link.test.ts
+# Server: account-removal route with an in-memory store
+node --test --test-name-pattern='^authenticated account removal' packages/server/test/account-routes.test.ts
 ```
 
 These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
