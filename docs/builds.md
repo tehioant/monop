@@ -6,9 +6,11 @@ the app for internal testers and runs without Metro. Neither is a store build.
 
 ## One-time owner setup
 
-1. Use Node.js 26.9.0 (the version selected in `eas.json`) and npm. From the
-   **repository root**, run `npm ci --ignore-scripts` to install the locked
-   workspace dependencies for local development. Do not install from an isolated
+1. Use Node.js 26.9.0 and its bundled npm 11.19.1, as pinned in the root
+   `package.json`. From the **repository root**, run `npm run check:toolchain`,
+   then `npm ci --ignore-scripts` to install the locked workspace dependencies
+   for local development. Both EAS profiles select the same Node version, and
+   their pre-install hook runs the same check. Do not install from an isolated
    copy of `packages/app`; EAS needs the other workspaces and root lockfile.
 2. Confirm or replace the provisional `com.tehioant.atlas` iOS bundle ID and
    Android package in `packages/app/app.json` before registering/signing. These

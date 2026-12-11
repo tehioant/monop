@@ -1,0 +1,83 @@
+# Monop (Atlas)
+
+Atlas is a set-collection card game. This npm workspace contains:
+
+| Workspace | Role |
+| --- | --- |
+| `packages/app` | Expo/React Native app for solo games and online rooms |
+| `packages/server` | WebSocket room server; stores online game state in PostgreSQL |
+| `packages/engine` | Shared TypeScript rules and game state |
+| `packages/bots` | AI opponents used by the app and room server |
+
+## 1. Set up the checkout
+
+Select [Node.js v26.9.0](https://nodejs.org/en/blog/release/v26.9.0) from the official Node.js distribution. It bundles **npm 11.19.1**. Use that npm on your `PATH` rather than a separately upgraded global npm.
+
+```sh
+git clone https://github.com/tehioant/monop.git
+cd monop
+node --version  # v26.9.0
+npm --version   # 11.19.1
+npm run check:toolchain
+npm ci --ignore-scripts
+```
+
+Install from the repository root so npm uses the shared lockfile and links the workspaces. The local install follows the [build notes](docs/builds.md) and intentionally skips install-time lifecycle scripts. The full [CI job](.github/workflows/ci.yml) uses plain `npm ci`, which allows those scripts.
+
+## 2. Run focused checks
+
+From the repository root:
+
+```sh
+npm run lint
+npm run typecheck
+
+# Engine toll rules and one app invite parser test, respectively:
+node --test packages/engine/test/toll.test.ts
+node --test --test-name-pattern='native invite intake' packages/app/test/invite-link.test.ts
+```
+
+These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
+
+## 3. Run solo in the iOS Simulator
+
+On macOS, set up Xcode, its command-line tools, and an iOS Simulator runtime as described in [Expo's local build guide](https://docs.expo.dev/guides/local-app-development/). After the root install, build and launch the project's development client on the simulator:
+
+```sh
+cd packages/app  # from the repository root
+npx expo run:ios
+```
+
+This builds and installs the native debug app and starts Metro. It doesn't request a hosted EAS build or use the physical-device build profiles. For later JS/TS-only sessions, run this from `packages/app` and press `i` to open the installed client:
+
+```sh
+npx expo start --dev-client
+```
+
+Choose **Solo game** to play against bots on the simulator. Solo doesn't need the room server, PostgreSQL, or account configuration.
+
+## 4. Optional: run an online room locally
+
+Only for online development, use a dedicated local PostgreSQL database. The example below uses PostgreSQL 18 (as CI does) with `initdb`, `pg_ctl`, and `createdb` already on your `PATH`. In a separate shell, as your normal user, initialize the scratch cluster once. When prompted, use `local-dev-only` for this throwaway cluster (not a shared or production password):
+
+```sh
+initdb -D "$HOME/.atlas-postgres" --username=atlas --auth=scram-sha-256 --pwprompt &&
+  pg_ctl -D "$HOME/.atlas-postgres" -l "$HOME/.atlas-postgres/server.log" -o '-h 127.0.0.1 -p 55432' start &&
+  createdb -h 127.0.0.1 -p 55432 -U atlas -W atlas
+```
+
+On later sessions, use just the `pg_ctl ... start` command if the cluster is stopped. From the repository root, keep the room server running in the foreground:
+
+```sh
+HOST=127.0.0.1 PORT=3000 DATABASE_URL='postgres://atlas:local-dev-only@127.0.0.1:55432/atlas' npm start -w @atlas/server
+```
+
+The server creates its tables on startup. The simulator on the same Mac uses `ws://127.0.0.1:3000/ws` by default. If overriding `EXPO_PUBLIC_SERVER_URL` in the ignored `packages/app/.env.local`, include `/ws` and reload the app. Choose **Play online** to create or join a room as a guest. This loopback setup isn't for physical devices or provider sign-in.
+
+When done, stop the room server with `Ctrl-C`, then run `pg_ctl -D "$HOME/.atlas-postgres" stop` to stop the scratch cluster without deleting its data.
+
+## More docs
+
+- [Development and internal preview builds for physical devices](docs/builds.md)
+- [Accounts, sign-in and privacy](docs/account.md)
+- [App telemetry](docs/telemetry.md)
