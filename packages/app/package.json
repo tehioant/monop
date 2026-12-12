@@ -6,6 +6,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "eas-build-pre-install": "node ../../scripts/check-toolchain.mjs",
+    "build": "CI=1 NODE_ENV=production EXPO_OFFLINE=1 EXPO_NO_TELEMETRY=1 EXPO_NO_DOTENV=1 EXPO_NO_CLIENT_ENV_VARS=1 expo export --platform ios --platform android --output-dir dist --max-workers 2 --no-bytecode",
     "start": "expo start",
     "ios": "expo start --ios",
     "android": "expo start --android",

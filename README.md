@@ -42,6 +42,19 @@ node --test --test-name-pattern='^authenticated account removal' packages/server
 
 These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
 
+### Build the mobile bundles and format selected files
+
+From the repository root, after the locked install:
+
+```sh
+npm run build
+npm run format -- packages/app/src/account/config.ts
+```
+
+`npm run build` runs a local production Expo/Metro export of minified JavaScript and assets for **iOS and Android** into the ignored `packages/app/dist/` directory. It uses a POSIX shell (use WSL on Windows), limits Metro to two workers, and disables network access through Expo, Expo CLI telemetry, and `.env` loading and `EXPO_PUBLIC_*` inlining. It does not build web or native binaries, use EAS, or start services. The room server has no build step: `npm start -w @atlas/server` runs `node src/main.ts` directly.
+
+`npm run format -- <file> [...]` writes only the files you pass to Prettier (or files matched by any directory or glob you pass). There is no default repository-wide scope; pass the specific source files you want to format, not generated output.
+
 ## 3. Run solo in the iOS Simulator
 
 On macOS, set up Xcode, its command-line tools, and an iOS Simulator runtime as described in [Expo's local build guide](https://docs.expo.dev/guides/local-app-development/). After the root install, build and launch the project's development client on the simulator:
