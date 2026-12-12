@@ -55,6 +55,27 @@ npm run format -- packages/app/src/account/config.ts
 
 `npm run format -- <file> [...]` writes only the files you pass to Prettier (or files matched by any directory or glob you pass). There is no default repository-wide scope; pass the specific source files you want to format, not generated output.
 
+### Reproduce a CI job locally
+
+Use the [focused checks above](#2-run-focused-checks) for routine changes. To reproduce the service-free `lint` job, which also builds the mobile bundles, run these from the root of a clean checkout:
+
+```sh
+npm run check:toolchain
+npm ci --ignore-scripts
+npm run lint
+npm run build
+```
+
+The `check` job is separate. Only reproduce it with explicit approval for the full suite. Export `DATABASE_URL` for a disposable PostgreSQL 18 instance listening on loopback; see the [local database setup](#4-optional-run-an-online-room-locally). The test user must be able to create and drop test databases. Do not use shared or production databases. Unlike the service-free job, `npm ci` here enables install scripts.
+
+```sh
+: "${DATABASE_URL:?Set DATABASE_URL to the disposable loopback database}"
+npm run check:toolchain
+npm ci
+npm run typecheck
+npm test
+```
+
 ## 3. Run solo in the iOS Simulator
 
 On macOS, set up Xcode, its command-line tools, and an iOS Simulator runtime as described in [Expo's local build guide](https://docs.expo.dev/guides/local-app-development/). After the root install, build and launch the project's development client on the simulator:
