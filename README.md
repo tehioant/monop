@@ -32,9 +32,11 @@ After the npm setup, download [Gitleaks 8.30.1](https://github.com/gitleaks/gitl
 sh .githooks/install
 ```
 
-The installer is safe to repeat and refuses to replace another `core.hooksPath` or an executable hook in the default hooks directory. It sets repository-local `core.hooksPath`, which is shared by linked worktrees: only opt in when those checkouts can also use the versioned hook and toolchain. To opt out, if `git config --local --get core.hooksPath` still reports `.githooks`, run `git config --local --unset core.hooksPath`.
+The installer is safe to repeat. It refuses to replace an inherited or unrelated `core.hooksPath` or an executable hook in the default hooks directory. It sets repository-local `core.hooksPath`, which is shared by linked worktrees: only opt in when those checkouts can also use the versioned hook and toolchain. To undo this installer’s local setting, if `git config --local --get core.hooksPath` still reports `.githooks`, run `git config --local --unset core.hooksPath`. This does not change any inherited settings.
 
-The hook scans the staged Git diff for secrets, including non-source files, and redacts any findings. It also checks staged JavaScript and TypeScript in workspace `src/`, `test/`, and `scripts/` directories with Oxlint and Prettier; docs and generated assets are not formatted. The hook reads the index, not your working copies, and does not edit or stage anything. To fix formatting, run `npm run format -- <file>`, inspect what you intend to commit, and re-stage those changes (use `git add -p` for partial staging). This local check does not replace GitHub push protection.
+The hook scans the staged Git diff for secrets, including non-source files, and redacts any findings. It uses Gitleaks' built-in rules without local overrides or inline exceptions. It blocks the commit if `.gitleaksignore` is present or if a Git text converter is configured, so scanning never depends on either. This local check does not replace GitHub push protection.
+
+The hook also checks staged JavaScript and TypeScript in workspace `src/`, `test/`, and `scripts/` directories with Oxlint and Prettier; docs and generated assets are not formatted. It checks staged content, not your working copies, and does not edit or stage anything. To fix formatting, run `npm run format -- <file>`, inspect what you intend to commit, and re-stage those changes (use `git add -p` for partial staging).
 
 ## 2. Run focused checks
 

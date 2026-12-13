@@ -13,5 +13,23 @@ if [ "${1:-}" = --check-tools ]; then
   exit 0
 fi
 
-gitleaks git --staged --pre-commit --redact=100 --no-banner
+if [ -e .gitleaksignore ] || [ -L .gitleaksignore ]; then
+  printf '%s\n' 'Cannot scan: the Monop hook does not allow a local .gitleaksignore.' >&2
+  exit 1
+fi
+# The built-in Gitleaks staged command cannot disable Git text conversion.
+if git config --get-regexp '^diff\..*\.textconv$' >/dev/null; then
+  printf '%s\n' 'Cannot scan: the Monop hook needs raw diffs, but Git textconv is configured.' >&2
+  exit 1
+else
+  status=$?
+  [ "$status" -eq 1 ] || exit "$status"
+fi
+
+(
+  unset GITLEAKS_CONFIG
+  export GITLEAKS_CONFIG_TOML='[extend]
+useDefault = true'
+  gitleaks git --staged --pre-commit --redact=100 --no-banner --ignore-gitleaks-allow
+)
 exec node .githooks/check-staged.mjs

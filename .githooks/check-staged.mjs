@@ -12,6 +12,8 @@ const raw = execFileSync(
     "--cached",
     "--raw",
     "-z",
+    "--no-ext-diff",
+    "--no-textconv",
     "--no-renames",
     "--no-abbrev",
     "--diff-filter=AMT",

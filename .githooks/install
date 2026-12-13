@@ -7,6 +7,11 @@ if active=$(git config --get core.hooksPath); then
     printf '%s\n' 'Cannot install: an unrelated core.hooksPath is already configured.' >&2
     exit 1
   fi
+  if [ "$(git config --show-scope --get core.hooksPath)" != "$(printf 'local\t.githooks')" ] ||
+     [ "$(git config --local --no-includes --get core.hooksPath)" != .githooks ]; then
+    printf '%s\n' 'Cannot install: the active .githooks setting is not a repository-local opt-in.' >&2
+    exit 1
+  fi
 else
   status=$?
   [ "$status" -eq 1 ] || exit "$status"
