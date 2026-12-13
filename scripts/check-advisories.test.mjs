@@ -65,7 +65,6 @@ const expected = {
 };
 const checked = "checked 4 public npm name/version pairs";
 const advisory = {
-  name: "fastify",
   id: 123,
   url: "https://example.com/advisory",
   severity: "high",

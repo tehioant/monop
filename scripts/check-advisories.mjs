@@ -116,7 +116,7 @@ function countFindings(report, inventory) {
       const url = hasText(advisory?.url) && URL.parse(advisory.url);
       if (
         !isRecord(advisory) ||
-        advisory.name !== name ||
+        (Object.hasOwn(advisory, "name") && advisory.name !== name) ||
         severity < 0 ||
         !Number.isSafeInteger(advisory.id) ||
         advisory.id < 1 ||
