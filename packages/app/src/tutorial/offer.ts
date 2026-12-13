@@ -10,7 +10,7 @@ export function shouldOfferTutorial(): boolean {
     const saved = SecureStore.getItem(KEY);
     if (saved === 'started' || saved === 'skipped') choice = saved;
   } catch {
-    warnOnce('tutorial-offer', 'Could not read tutorial preference.');
+    warnOnce('tutorial_preference_unavailable');
   }
   return choice === undefined;
 }
@@ -20,6 +20,6 @@ export function dismissTutorialOffer(decision: 'started' | 'skipped'): void {
   try {
     SecureStore.setItem(KEY, decision);
   } catch {
-    warnOnce('tutorial-offer', 'Could not save tutorial preference.');
+    warnOnce('tutorial_preference_unavailable');
   }
 }

@@ -200,7 +200,7 @@ export function Table({ view, legal, names, onAction }: TableProps) {
       // The cards of the step before may still be in the air.
       setFlights((flying) => [...flying.slice(-6), ...taking]);
     };
-    void fly().catch(() => warnOnce('flights', 'Card animation unavailable; gameplay continues.'));
+    void fly().catch(() => warnOnce('card_animation_unavailable'));
     return () => {
       stale = true;
     };

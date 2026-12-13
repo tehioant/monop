@@ -225,7 +225,7 @@ function Lobby(props: LeaveProps & {
       await Share.share(Platform.OS === 'ios' ? { url: link } : { message: link });
     } catch {
       setShareFailed(true);
-      warnOnce('invite-share', 'Could not share invite link.');
+      warnOnce('invite_share_failed');
     }
   };
   return (

@@ -187,8 +187,8 @@ test('root locale drives real Settings and card copy; language override saves an
   assert.ok(hasText(visit.render(), 'Settings'), 'a failed foreground read falls back to English');
   visit.foreground();
   assert.equal(warn.mock.callCount(), 1);
-  assert.match(String(warn.mock.calls[0]!.arguments[0]), /locale/i);
-  assert.doesNotMatch(JSON.stringify(warn.mock.calls.map((call) => call.arguments)), /private/);
+  assert.deepEqual(warn.mock.calls[0]!.arguments, [{ source: 'atlas', event: 'locale_unavailable' }]);
+
   unavailable = false;
   visit.foreground();
   const recovered = visit.render();

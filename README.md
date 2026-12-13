@@ -56,6 +56,12 @@ node --test --test-name-pattern='^authenticated account removal' packages/server
 
 These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
 
+### Check dependency advisories
+
+With the pinned Node/npm toolchain, run `npm run check:advisories` from the root. The command sends only deduplicated package names and exact versions from the root `package-lock.json` to the public npm Bulk Advisory endpoint. It includes public-registry entries throughout the lock, including all workspaces, dev dependencies and optional dependencies, regardless of npm workspace or omit settings. It skips local packages, links, entries marked private, and dependencies without a public npm source such as other registries, Git, files and embedded bundles. The lockfile cannot distinguish public from access-restricted packages that use the same npm registry URL; do not run the command on locks containing access-restricted npmjs.org dependencies.
+
+Output contains counts only: the number of public npm name/version pairs checked and the number of directly affected package names, grouped by each name's highest reported severity. It does not calculate meta-vulnerabilities. Exit `0` means no direct findings in that scope, `1` means findings, and `2` means the lock or registry result could not be validated. There is no fallback request. The command does not install dependencies or run their scripts and remains manual, not a CI gate.
+
 ### Build the mobile bundles and format selected files
 
 From the repository root, after the locked install:
@@ -79,6 +85,9 @@ Use the [focused checks above](#2-run-focused-checks) for routine changes. To re
   npm run check:toolchain
   npm ci --ignore-scripts
   npm run lint
+  node scripts/generate-api-reference.mjs --check
+  coverage_dir=$(mktemp -d "${TMPDIR:-/tmp}/monop-coverage.XXXXXX")
+  node scripts/check-focused-coverage.mjs "$coverage_dir/reports"
   npm run build
 )
 ```
@@ -135,6 +144,10 @@ When done, stop the room server with `Ctrl-C`, then run `pg_ctl -D "$HOME/.atlas
 
 ## More docs
 
+- [Atlas glossary](GLOSSARY.md)
+- Architecture decisions: [game authority](docs/adr/0001-game-authority.md), [room protocol](docs/adr/0002-versioned-room-protocol.md), [opt-in app telemetry](docs/adr/0003-opt-in-app-telemetry.md)
+- [Contribution, agent attribution, and review](docs/contributing.md)
+- [Generated API reference](docs/api-reference.md) and [server readiness and alerting](docs/readiness.md)
 - [Development and internal preview builds for physical devices](docs/builds.md)
 - [Accounts, sign-in and privacy](docs/account.md)
 - [App telemetry](docs/telemetry.md)

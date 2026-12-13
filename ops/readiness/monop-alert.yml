@@ -1,0 +1,12 @@
+groups:
+  - name: monop-readiness
+    rules:
+      - alert: MonopServerNotReady
+        expr: >-
+          min by (service) (probe_success{job="monop-readiness",service="monop"}) == 0
+          or max by (service) (absent(probe_success{job="monop-readiness",service="monop"}))
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Monop server readiness unavailable

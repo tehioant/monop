@@ -12,6 +12,7 @@ import {
   type GameState,
   type PlayerId,
 } from '@atlas/engine';
+import { warn } from './diagnostics.ts';
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, type Deadline, type ErrorCode, type RoomPlayer, type ServerMessage } from './protocol.ts';
 
 /** Who holds a seat: an account id, or null for a bot, and the display name it plays under. */
@@ -415,7 +416,7 @@ export class Rooms {
       await this.#store.discard(room.code);
     } catch {
       if (!this.#stopped) {
-        if (!retrying) console.warn('[atlas:rooms] Could not delete an expired room; will retry.');
+        if (!retrying) warn('room_expiry_retry');
         this.#scheduleDiscard(room, DISCARD_RETRY_MS);
       }
       return false;
@@ -534,7 +535,7 @@ export class Rooms {
             action = allowed;
           } catch {
             useFallback = true;
-            console.warn('[atlas:rooms] Bot decision failed; using a legal fallback.');
+            warn('room_bot_fallback');
           }
         }
         this.#advance(room, applyAction(game, seat, action));
@@ -547,7 +548,7 @@ export class Rooms {
       room.halted = true;
       delete room.deadline;
       this.#scheduleMove(room);
-      console.warn('[atlas:rooms] Game paused because it could not progress.');
+      warn('room_progress_paused');
       room.members.forEach((member, seat) => {
         if (!this.#byMember.has(member)) return;
         try { member.send(stateFor(room, room.game!, seat)); }

@@ -142,7 +142,7 @@ for (const failure of ['measure', 'frame', 'scroll']) {
       }
       nodes(render()).find((n) => n.type?.name === 'Button' && n.props.label === 'End turn').props.onPress();
       assert.deepEqual(sent, [action]);
-      assert.deepEqual(warnings, [['[atlas:flights] Card animation unavailable; gameplay continues.']]);
+      assert.deepEqual(warnings, [[{ source: 'atlas', event: 'card_animation_unavailable' }]]);
     } finally { runtime.unmount(); console.warn = warn; globalThis.requestAnimationFrame = frame; }
   });
 }

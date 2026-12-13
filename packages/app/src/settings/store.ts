@@ -23,7 +23,7 @@ export const useSettings = create<SettingsStore>((set, get) => ({
       set({ saveError: false });
     } catch {
       set({ saveError: true });
-      warnOnce('settings-save', 'Settings could not be saved on this device.');
+      warnOnce('settings_save_failed');
     }
   },
 }));

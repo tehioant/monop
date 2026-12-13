@@ -156,7 +156,8 @@ test('constructor errors are contained and repeated failures log only bounded sa
   console.warn = (...args) => { warnings.push(args); };
   try {
     const store = io.load(); for (let i = 0; i < 3; i++) store.getState().retrySave();
-    assert.ok(store.getState().saveError); assert.equal(warnings.length, 1); assert.ok(!JSON.stringify(warnings).includes('private'));
+    assert.equal(store.getState().saveError, 'save_unavailable');
+    assert.deepEqual(warnings, [[{ source: 'atlas', event: 'solo_save_unavailable' }]]);
   } finally { console.warn = warn; }
 });
 

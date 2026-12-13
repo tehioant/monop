@@ -56,6 +56,8 @@ test('crash init disables capture extras and keeps only scrubbed JS crash diagno
   const report = options.beforeSend?.(event, hint);
   assert.ok(report);
   assert.ok(!JSON.stringify(report).includes('private'));
+  assert.equal(Object.hasOwn(report, 'release'), false);
+  assert.equal(Object.hasOwn(report, 'tags'), false);
   assert.deepEqual(hint.attachments, []);
   assert.ok('exception' in report);
   assert.equal(report.event_id, 'e'.repeat(32));

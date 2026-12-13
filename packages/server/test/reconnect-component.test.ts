@@ -101,12 +101,16 @@ test('erasure revokes an authenticated socket and refuses an in-flight stale tok
 });
 
 test('serve contains send/close failures without rejected queues or private diagnostics', async (t) => {
-  const warnings: any[] = []; t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
-  const { rooms } = prepared(); const socket = new Socket(); const { serve } = handler();
+  const warnings: unknown[][] = [];
+  t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
+  const { rooms } = prepared();
+  t.after(() => rooms.stop());
+  const socket = new Socket(); const { serve } = handler();
   serve(socket, {}, rooms, () => {}); socket.failSend = true; socket.failClose = true;
-  socket.emit('message', JSON.stringify({ v, type: 'ping' })); await flush(); await flush();
-  assert.equal(socket.readyState, 3); assert.equal(warnings.length, 1);
-  assert.ok(!JSON.stringify(warnings).includes('private'));
+  socket.emit('message', JSON.stringify({ v, type: 'ping', token: 'provider-token-fixture', code: 'BCDFG', name: 'Private Player' }));
+  await flush();
+  assert.equal(socket.readyState, 3);
+  assert.deepEqual(warnings, [[JSON.stringify({ level: 'warn', event: 'socket_operation_failed' })]]);
 });
 
 test('explicit leave acknowledges only a durable mid-turn release; a refused write can be retried', async (t) => {

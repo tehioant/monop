@@ -84,9 +84,9 @@ export type ServerMessage =
   | { type: 'pong' }
   /**
    * The game as the receiving player may see it, sent to every player when the game starts and after every
-   * applied intent. `stateVersion` starts at 1 and grows by 1 each time. After a server restart the game is back
-   * at the start of the turn in progress, so the `state` that follows a `welcome` may have a lower `stateVersion`
-   * than the last one received: it replaces whatever the client knew.
+   * applied intent. `stateVersion` starts at 1 and grows by 1 each time. A server restart restores the latest
+   * saved snapshot, which may be from mid-turn. The `state` that follows a `welcome` may have a lower
+   * `stateVersion` than the last one received: it replaces whatever the client knew.
    */
   | { type: 'state'; stateVersion: number; view: PlayerView; legalActions: Action[]; deadline?: Deadline; serverTime?: number; paused?: true }
   /** The client's last message was refused and changed nothing. */

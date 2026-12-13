@@ -127,8 +127,8 @@ test('both expiry and grace callbacks contain bot faults and apply a progressing
     assert.equal(bo.state().view.turn.player, 1);
     rooms.stop();
   }
-  assert.equal(warnings.mock.callCount(), 2);
-  assert.doesNotMatch(JSON.stringify(warnings.mock.calls.map(call => call.arguments)), /private/);
+  const expected = JSON.stringify({ level: 'warn', event: 'room_bot_fallback' });
+  assert.deepEqual(warnings.mock.calls.map(call => call.arguments), [[expected], [expected]]);
 });
 
 test('an unplayable timer state pauses only its room without retrying or offering actions', (t) => {

@@ -1,0 +1,13 @@
+# Explicit workspace and CI ownership; no catch-all.
+/packages/app/ @tehioant
+/packages/server/ @tehioant
+/packages/engine/ @tehioant
+/packages/bots/ @tehioant
+/.github/workflows/ @tehioant
+/package.json @tehioant
+/package-lock.json @tehioant
+/scripts/check-toolchain.mjs @tehioant
+/.oxlintrc.json @tehioant
+/tsconfig.base.json @tehioant
+/.github/CODEOWNERS @tehioant
+/.agents/skills/monop-focused-verification/ @tehioant
