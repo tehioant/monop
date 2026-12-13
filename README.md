@@ -139,6 +139,9 @@ When done, stop the room server with `Ctrl-C`, then run `pg_ctl -D "$HOME/.atlas
 
 ## More docs
 
+- [Atlas glossary](GLOSSARY.md)
+- Architecture decisions: [game authority](docs/adr/0001-game-authority.md), [room protocol](docs/adr/0002-versioned-room-protocol.md), [opt-in app telemetry](docs/adr/0003-opt-in-app-telemetry.md)
+- [Contribution, agent attribution, and review](docs/contributing.md)
 - [Development and internal preview builds for physical devices](docs/builds.md)
 - [Accounts, sign-in and privacy](docs/account.md)
 - [App telemetry](docs/telemetry.md)
