@@ -1,0 +1,32 @@
+rule_files: [monop-alert.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="monop-readiness",service="monop",instance="fixture-placeholder"}'
+        values: '1 0 0 0 0 0 0 1 1 stale'
+    alert_rule_test:
+      - {eval_time: 0m, alertname: MonopServerNotReady, exp_alerts: []}
+      - {eval_time: 5m, alertname: MonopServerNotReady, exp_alerts: []}
+      - eval_time: 6m
+        alertname: MonopServerNotReady
+        exp_alerts:
+          - exp_labels: {service: monop, severity: warning}
+            exp_annotations: {summary: Monop server readiness unavailable}
+      - {eval_time: 7m, alertname: MonopServerNotReady, exp_alerts: []}
+      - {eval_time: 13m, alertname: MonopServerNotReady, exp_alerts: []}
+      - eval_time: 14m
+        alertname: MonopServerNotReady
+        exp_alerts:
+          - exp_labels: {service: monop, severity: warning}
+            exp_annotations: {summary: Monop server readiness unavailable}
+  - interval: 1m
+    input_series:
+      - series: 'probe_success{job="unrelated",service="monop"}'
+        values: '1+0x8'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: MonopServerNotReady
+        exp_alerts:
+          - exp_labels: {service: monop, severity: warning}
+            exp_annotations: {summary: Monop server readiness unavailable}

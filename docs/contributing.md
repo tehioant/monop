@@ -16,3 +16,9 @@ For dependency update policy and code-scanning triage, see [dependency security]
 - **Higher risk** (game authority or wire compatibility, account/private data or telemetry, dependencies/build/CI/permissions): state the risk, targeted evidence and rollback plan in the PR. Ask for independent human review when a qualified reviewer is available. If none is available, mark it as solo review; the maintainer may split or defer the change or explicitly record why proceeding is justified. Never count the author or an agent as an independent approver.
 
 This proposal does not add rules or waive existing approval boundaries. Do not configure a mandatory independent or CODEOWNER approval without an eligible reviewer and an explicit maintainer decision.
+
+## Issue triage and branch cadence
+
+Proposed labels: `area:app` (mobile), `area:server` (rooms and accounts), `area:game` (engine and bots), and `area:repo` (docs, tooling and CI). Use one primary area. Add `priority:next` or `priority:later` only when the maintainer explicitly schedules or defers the issue. Keep existing labels, including `release-blocker`; `ready-for-agent` is not a priority.
+
+Keep branches scoped to one delivery. During an active cycle, record when each branch started and when its PR merged. Use those observations to review time to integration instead of creating empty commits to meet a cadence.

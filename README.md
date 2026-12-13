@@ -85,6 +85,9 @@ Use the [focused checks above](#2-run-focused-checks) for routine changes. To re
   npm run check:toolchain
   npm ci --ignore-scripts
   npm run lint
+  node scripts/generate-api-reference.mjs --check
+  coverage_dir=$(mktemp -d "${TMPDIR:-/tmp}/monop-coverage.XXXXXX")
+  node scripts/check-focused-coverage.mjs "$coverage_dir/reports"
   npm run build
 )
 ```
@@ -144,6 +147,7 @@ When done, stop the room server with `Ctrl-C`, then run `pg_ctl -D "$HOME/.atlas
 - [Atlas glossary](GLOSSARY.md)
 - Architecture decisions: [game authority](docs/adr/0001-game-authority.md), [room protocol](docs/adr/0002-versioned-room-protocol.md), [opt-in app telemetry](docs/adr/0003-opt-in-app-telemetry.md)
 - [Contribution, agent attribution, and review](docs/contributing.md)
+- [Generated API reference](docs/api-reference.md) and [server readiness and alerting](docs/readiness.md)
 - [Development and internal preview builds for physical devices](docs/builds.md)
 - [Accounts, sign-in and privacy](docs/account.md)
 - [App telemetry](docs/telemetry.md)
