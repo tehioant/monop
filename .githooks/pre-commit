@@ -18,6 +18,8 @@ if [ -e .gitleaksignore ] || [ -L .gitleaksignore ]; then
   exit 1
 fi
 # The built-in Gitleaks staged command cannot disable Git text conversion.
+# GIT_CONFIG overrides `git config` only, not the scanner's `git diff`.
+unset GIT_CONFIG
 if git config --get-regexp '^diff\..*\.textconv$' >/dev/null; then
   printf '%s\n' 'Cannot scan: the Monop hook needs raw diffs, but Git textconv is configured.' >&2
   exit 1

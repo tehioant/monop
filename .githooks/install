@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+# Inspect the policy that Git uses to run hooks, not a config-only override.
+unset GIT_CONFIG
 cd "$(git rev-parse --show-toplevel)"
 if active=$(git config --get core.hooksPath); then
   if [ "$active" != .githooks ]; then
