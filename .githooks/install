@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+if active=$(git config --get core.hooksPath); then
+  if [ "$active" != .githooks ]; then
+    printf '%s\n' 'Cannot install: an unrelated core.hooksPath is already configured.' >&2
+    exit 1
+  fi
+else
+  status=$?
+  [ "$status" -eq 1 ] || exit "$status"
+  common=$(git rev-parse --path-format=absolute --git-common-dir)
+  for hook in "$common"/hooks/*; do
+    case "$hook" in *.sample) continue ;; esac
+    if [ -f "$hook" ] && [ -x "$hook" ]; then
+      printf 'Cannot install: executable default hook exists: %s\n' "${hook##*/}" >&2
+      exit 1
+    fi
+  done
+fi
+
+sh .githooks/pre-commit --check-tools
+if [ ! -x .githooks/pre-commit ]; then
+  printf '%s\n' 'Cannot install: .githooks/pre-commit is not executable.' >&2
+  exit 1
+fi
+if [ -z "${active:-}" ]; then
+  git config --local core.hooksPath .githooks
+fi
+printf '%s\n' 'Monop pre-commit hook is enabled.'
