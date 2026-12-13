@@ -2,7 +2,9 @@
 
 ## Agent attribution
 
-Use the optional PR note to disclose material agent assistance: name the tool, its contribution, and what the human author checked. Leave it out if not applicable. For example: “Hermes Agent drafted the ADRs; I checked the statements against the source and verified the links.” The human author owns the change and its verification. Agent output is not approval; omit prompts, logs and other material that may contain private data.
+Follow the [AI usage policy](ai-usage.md) before sharing project material with an AI tool or submitting an AI-assisted change.
+
+Disclose material agent assistance in the PR: name the tool, its contribution, and what the human author checked. Omit the note only when there was no material assistance. For example: “Hermes Agent drafted the ADRs; I checked the statements against the source and verified the links.” The human author owns the change and its verification. Agent output is not approval; omit prompts, logs and other material that may contain private data.
 
 ## Current enforcement
 
