@@ -58,7 +58,9 @@ These checks don't need PostgreSQL, the room server, or a simulator. Don't use r
 
 ### Check dependency advisories
 
-With the pinned Node/npm toolchain, run `npm run check:advisories` from the root. This read-only check queries the public npm registry for the versions in `package-lock.json`; it does not install dependencies or run their scripts. It reports counts only: exit `0` for no findings, `1` for findings, and `2` when no valid audit result is available. This command is manual while the current findings are triaged; it is not a CI gate.
+With the pinned Node/npm toolchain, run `npm run check:advisories` from the root. The command sends only deduplicated package names and exact versions from the root `package-lock.json` to the public npm Bulk Advisory endpoint. It includes public-registry entries throughout the lock, including all workspaces, dev dependencies and optional dependencies, regardless of npm workspace or omit settings. It skips local packages, links, entries marked private, and dependencies without a public npm source such as other registries, Git, files and embedded bundles. The lockfile cannot distinguish public from access-restricted packages that use the same npm registry URL; do not run the command on locks containing access-restricted npmjs.org dependencies.
+
+Output contains counts only: the number of public npm name/version pairs checked and the number of directly affected package names, grouped by each name's highest reported severity. It does not calculate meta-vulnerabilities. Exit `0` means no direct findings in that scope, `1` means findings, and `2` means the lock or registry result could not be validated. There is no fallback request. The command does not install dependencies or run their scripts and remains manual, not a CI gate.
 
 ### Build the mobile bundles and format selected files
 

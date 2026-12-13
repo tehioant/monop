@@ -129,8 +129,8 @@ export async function startServer(options: ServerOptions): Promise<Server> {
   );
 
   const app = Fastify({ logger: false, disableRequestLogging: true });
-  registerReadiness(app, async () => { await sql`select 1`; });
   await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
+  registerReadiness(app, async () => { await sql`select 1`; });
   await app.register(async (account) => {
     account.setErrorHandler((error, _req, reply) => {
       const clientError = typeof error === 'object' && error && 'statusCode' in error &&
