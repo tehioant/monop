@@ -6,7 +6,7 @@ Use the optional PR note to disclose material agent assistance: name the tool, i
 
 ## Current enforcement
 
-GitHub readback on 2026-12-13 for `tehioant/monop`: the active `Main required CI checks` ruleset (`29331388`) requires `check` and `lint` on `main`. No PR or reviewer requirement, force-push restriction, or deletion restriction appeared in the effective branch rules; classic branch protection was not configured. See the [CI workflow](../.github/workflows/ci.yml) for job steps and triggers. [CODEOWNERS](../.github/CODEOWNERS) declares ownership in this tree; it does not itself require an approval. `@tehioant` is the sole maintainer and collaborator at that readback.
+The active [GitHub ruleset for `main`](https://github.com/tehioant/monop/rules/29331388) requires `check` and `lint`, blocks force pushes and branch deletion, and has no bypass actors. It does not require a pull request or reviewer approval. Classic branch protection is not configured. See the [CI workflow](../.github/workflows/ci.yml) for job steps and triggers. [CODEOWNERS](../.github/CODEOWNERS) declares ownership; it does not itself require approval.
 
 For dependency update policy and code-scanning triage, see [dependency security](dependency-security.md).
 

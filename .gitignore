@@ -7,8 +7,18 @@
 
 # Private keys and signing credentials
 credentials.json
+id_dsa
+id_ecdsa
+id_ecdsa_sk
+id_ed25519
+id_ed25519_sk
+id_rsa
 *.key
 *.pem
+# These names are for public certificates only, never key bundles.
+!cert.pem
+!chain.pem
+!fullchain.pem
 *.p8
 *.p12
 *.pfx
