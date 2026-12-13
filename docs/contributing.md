@@ -8,6 +8,8 @@ Use the optional PR note to disclose material agent assistance: name the tool, i
 
 GitHub readback on 2026-12-13 for `tehioant/monop`: the active `Main required CI checks` ruleset (`29331388`) requires `check` and `lint` on `main`. No PR or reviewer requirement, force-push restriction, or deletion restriction appeared in the effective branch rules; classic branch protection was not configured. See the [CI workflow](../.github/workflows/ci.yml) for job steps and triggers. [CODEOWNERS](../.github/CODEOWNERS) declares ownership in this tree; it does not itself require an approval. `@tehioant` is the sole maintainer and collaborator at that readback.
 
+For dependency update policy and code-scanning triage, see [dependency security](dependency-security.md).
+
 ## Proposed risk-based review (not enforced)
 
 - **Routine** (prose, scoped fixes): use the [focused verification skill](../.agents/skills/monop-focused-verification/SKILL.md) and record results and skips. The maintainer can review their own change; do not require a second reviewer for routine work.
