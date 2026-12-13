@@ -20,7 +20,9 @@ import {
   saveSnapshot,
   type Sql,
 } from './db.ts';
+import { warn } from './diagnostics.ts';
 import { HEARTBEAT_MS, MAX_NAME_LENGTH, PROTOCOL_VERSION, type ServerMessage } from './protocol.ts';
+import { registerReadiness } from './readiness.ts';
 import { redactPlayers, Rejection, Rooms, type Member, type Player, type RoomStore, type RoomTiming } from './rooms.ts';
 
 export interface ServerOptions {
@@ -51,7 +53,7 @@ export function roomWrites(sql: Sql) {
   const write = <T>(query: () => Promise<T>, reportFailure = true): Promise<T> => {
     const result = queued.then(query);
     queued = result.then(() => {}, () => {
-      if (reportFailure) console.warn('[atlas:rooms] Room write failed.');
+      if (reportFailure) warn('room_write_failed');
     });
     return result;
   };
@@ -126,7 +128,8 @@ export async function startServer(options: ServerOptions): Promise<Server> {
     options.timing,
   );
 
-  const app = Fastify();
+  const app = Fastify({ logger: false, disableRequestLogging: true });
+  registerReadiness(app, async () => { await sql`select 1`; });
   await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
   await app.register(async (account) => {
     account.setErrorHandler((error, _req, reply) => {
@@ -187,16 +190,16 @@ export function serve(socket: WebSocket, sql: Sql, rooms: Rooms, alive: () => vo
   alive();
 
   let warned = false;
-  const warn = () => {
+  const warnOnce = () => {
     if (warned) return;
     warned = true;
-    console.warn('[atlas:socket] Connection operation failed.');
+    warn('socket_operation_failed');
   };
-  const close = () => { try { socket.close(); } catch { warn(); } };
+  const close = () => { try { socket.close(); } catch { warnOnce(); } };
   const send = (message: ServerMessage): void => {
     try {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify({ v: PROTOCOL_VERSION, ...message }));
-    } catch { warn(); close(); }
+    } catch { warnOnce(); close(); }
   };
 
   const hello = async (token: unknown, name: unknown): Promise<void> => {
@@ -262,7 +265,7 @@ export function serve(socket: WebSocket, sql: Sql, rooms: Rooms, alive: () => vo
 
   const report = (error: unknown): void => {
     if (error instanceof Rejection) return send({ type: 'error', code: error.code, message: error.message });
-    warn();
+    warnOnce();
     send({ type: 'error', code: 'internal', message: 'Internal error' });
   };
   socket.on('message', (data) => {
@@ -280,7 +283,7 @@ export function serve(socket: WebSocket, sql: Sql, rooms: Rooms, alive: () => vo
     untrack?.();
     queue = queue.then(() => {
       if (member) rooms.leave(member);
-    }).catch(() => { warn(); });
+    }).catch(() => { warnOnce(); });
   });
 }
 
