@@ -3,7 +3,6 @@ import type { AddressInfo } from 'node:net';
 import websocket from '@fastify/websocket';
 import { createBot, type Bot, type Difficulty } from '@atlas/bots';
 import { createGame, type GameOptions, type GameState } from '@atlas/engine';
-import Fastify from 'fastify';
 import type { WebSocket } from 'ws';
 import type { ProviderAdapters } from './account/flows.ts';
 import { accountRoutes } from './account/routes.ts';
@@ -20,7 +19,7 @@ import {
   saveSnapshot,
   type Sql,
 } from './db.ts';
-import { warn } from './diagnostics.ts';
+import { createServerApp, warn } from './diagnostics.ts';
 import { HEARTBEAT_MS, MAX_NAME_LENGTH, PROTOCOL_VERSION, type ServerMessage } from './protocol.ts';
 import { registerReadiness } from './readiness.ts';
 import { redactPlayers, Rejection, Rooms, type Member, type Player, type RoomStore, type RoomTiming } from './rooms.ts';
@@ -128,7 +127,7 @@ export async function startServer(options: ServerOptions): Promise<Server> {
     options.timing,
   );
 
-  const app = Fastify({ logger: false, disableRequestLogging: true });
+  const app = createServerApp();
   await app.register(websocket, { options: { maxPayload: MAX_MESSAGE_BYTES } });
   registerReadiness(app, async () => { await sql`select 1`; });
   await app.register(async (account) => {
