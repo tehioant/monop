@@ -11,14 +11,14 @@ import {
   type GameState,
   type PlayerId,
   type PlayerView,
-} from '../src/index.ts';
+} from "../src/index.ts";
 
 export const ALL_CARDS: readonly CardId[] = CARDS.map((card) => card.id);
 
 /** The player the game is waiting on. */
 export function actor(state: GameState): PlayerId {
   const { phase } = viewFor(state, 0);
-  if (phase.kind === 'over') throw new Error('The game is over');
+  if (phase.kind === "over") throw new Error("The game is over");
   return phase.player;
 }
 
@@ -29,13 +29,14 @@ export function act(state: GameState, ...actions: Action[]): GameState {
 
 /** Draws until the draw phase ends: from the deck while it has cards, else from the Market. */
 export function drawAll(state: GameState): GameState {
-  while (viewFor(state, 0).phase.kind === 'draw') state = act(state, legalActions(state, actor(state))[0]!);
+  while (viewFor(state, 0).phase.kind === "draw")
+    state = act(state, legalActions(state, actor(state))[0]!);
   return state;
 }
 
 /** Plays a whole turn of the awaited player: draws, makes the given plays, ends the turn. */
 export function turn(state: GameState, ...plays: Action[]): GameState {
-  return act(drawAll(state), ...plays, { type: 'endTurn' });
+  return act(drawAll(state), ...plays, { type: "endTurn" });
 }
 
 /**
@@ -44,7 +45,14 @@ export function turn(state: GameState, ...plays: Action[]): GameState {
  */
 export function seat(view: PlayerView, player: PlayerId) {
   const { table, ...rest } = view.players[player]!;
-  return { ...rest, table: table.map(({ country, cities, complete }) => ({ country, cities, complete })) };
+  return {
+    ...rest,
+    table: table.map(({ country, cities, complete }) => ({
+      country,
+      cities,
+      complete,
+    })),
+  };
 }
 
 export function completeCountries(view: PlayerView, player: PlayerId): number {
@@ -62,10 +70,12 @@ export function playOut(
 ): GameState {
   for (let step = 0; step < 1000; step++) {
     visit(state);
-    if (viewFor(state, 0).phase.kind === 'over') return state;
-    state = act(state, choose(legalActions(state, actor(state))));
+    const { phase } = viewFor(state, 0);
+    if (phase.kind === "over") return state;
+    const action = choose(legalActions(state, phase.player));
+    state = applyAction(state, phase.player, action);
   }
-  throw new Error('The game did not end within 1000 actions');
+  throw new Error("The game did not end within 1000 actions");
 }
 
 /**
@@ -73,11 +83,24 @@ export function playOut(
  * (padded to a full hand). `market` is the starting Market (padded too). Then `draws` are drawn from the deck
  * in order, then the rest of the deck. Padding prefers coins.
  */
-export function stack(hands: CardId[][], draws: CardId[] = [], market: CardId[] = []): CardId[] {
+export function stack(
+  hands: CardId[][],
+  draws: CardId[] = [],
+  market: CardId[] = [],
+): CardId[] {
   const named = new Set([...hands.flat(), ...draws, ...market]);
   const spare = CARDS.filter((card) => !named.has(card.id))
-    .sort((a, b) => Number(b.kind === 'coin') - Number(a.kind === 'coin'))
+    .sort((a, b) => Number(b.kind === "coin") - Number(a.kind === "coin"))
     .map((card) => card.id);
-  const dealt = hands.flatMap((hand) => [...hand, ...spare.splice(0, RULES.startingHand - hand.length)]);
-  return [...dealt, ...market, ...spare.splice(0, RULES.marketSize - market.length), ...draws, ...spare];
+  const dealt = hands.flatMap((hand) => [
+    ...hand,
+    ...spare.splice(0, RULES.startingHand - hand.length),
+  ]);
+  return [
+    ...dealt,
+    ...market,
+    ...spare.splice(0, RULES.marketSize - market.length),
+    ...draws,
+    ...spare,
+  ];
 }
