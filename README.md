@@ -56,6 +56,10 @@ node --test --test-name-pattern='^authenticated account removal' packages/server
 
 These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
 
+### Check dependency advisories
+
+With the pinned Node/npm toolchain, run `npm run check:advisories` from the root. This read-only check queries the public npm registry for the versions in `package-lock.json`; it does not install dependencies or run their scripts. It reports counts only: exit `0` for no findings, `1` for findings, and `2` when no valid audit result is available. This command is manual while the current findings are triaged; it is not a CI gate.
+
 ### Build the mobile bundles and format selected files
 
 From the repository root, after the locked install:

@@ -11,6 +11,7 @@
   },
   "scripts": {
     "check:toolchain": "node scripts/check-toolchain.mjs",
+    "check:advisories": "node scripts/check-advisories.mjs",
     "build": "npm run --no-if-present build --workspace @atlas/app",
     "format": "prettier --write",
     "lint": "oxlint packages/app packages/server packages/engine packages/bots",
