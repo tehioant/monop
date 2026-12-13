@@ -30,7 +30,7 @@ test('storage read/write errors do not crash store or suppress received state; s
   assert.equal(store.getState().session.room, room);
   store.getState().leaveRoom();
   assert.deepEqual(sends.slice(1), [{ type: 'leaveRoom' }, { type: 'leaveRoom' }]);
-  assert.ok(warnings.length > 0 && warnings.length <= 1); assert.ok(!JSON.stringify(warnings).includes('private'));
+  assert.deepEqual(warnings, [[{ source: 'atlas', event: 'online_storage_unavailable' }]]);
 });
 
 test('blank online names use the chosen language without letting a locale read block room entry', (t) => {
@@ -62,8 +62,7 @@ test('blank online names use the chosen language without letting a locale read b
   create(/^Guest [0-9]{4}$/);
   assert.equal(reads, 2);
   assert.equal(warn.mock.callCount(), 1);
-  assert.match(String(warn.mock.calls[0]!.arguments[0]), /locale/i);
-  assert.doesNotMatch(JSON.stringify(warn.mock.calls[0]!.arguments), /private/);
+  assert.deepEqual(warn.mock.calls[0]!.arguments, [{ source: 'atlas', event: 'locale_unavailable' }]);
   broken = false;
   create(/^Invité [0-9]{4}$/);
   const readsBeforeOverride = reads;

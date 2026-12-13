@@ -16,9 +16,15 @@ The only product fields are `game started` or `game finished`, `mode` (`solo` or
 
 Requests are best-effort: no app queue, retry, blocking await, or game/persistence error on delivery failure. Use aggregated counts, not individual histories.
 
+## Local operational warnings
+
+App failure paths write a fixed `{ source: 'atlas', event }` record to the local developer console. The event names identify a bounded operation or capability, such as `socket_message_invalid` or `solo_save_unavailable`. They contain no runtime text, URLs, exception details, or identifiers. Capability warnings remain once per app session, online storage once per store, and socket warnings once per event per connection controller (including its retries). The app does not persist or forward these warnings or attach them to crashes.
+
 ## Crash privacy and limits
 
 JS exception reports keep a Sentry event ID/timestamp, severity, a bounded error type, handled status, and stack line/column numbers with fixed bundle names. The hook drops raw exception text, dynamic frame names and paths, breadcrumbs, URLs, user/context, tags and attachments. This loses detail; stack coordinates are still useful for diagnosing recurring failures. Crash options disable default PII, sessions, SDK logs, tracing/propagation, replay, screenshots, view hierarchy and NDK scope sync. Atlas does not set a Sentry user or session. Crashes before JS initialization are not covered.
+
+The app's scrubbed event does not include release or correlation fields. Expo app version `0.0.0` is a placeholder, and the development client can load different JS bundles into the same native binary. Release attribution needs a trusted, immutable identifier generated for the exact shipped JS artifact and exposed through a dedicated build metadata source. No such input is configured today; the crash hook does not trust incoming event metadata as a substitute.
 
 The JS crash transport uses `expo/fetch` directly. It omits credentials, refuses redirects, and preserves Sentry's envelope serialization and rate-limit handling. The app neither starts native Sentry nor hands the DSN to its native initialization bridge. The JS hook cannot filter native reports or envelopes already cached for retry. Do not enable separate native initialization: native capture remains blocked until both platforms have verified on-device filtering, safe handling of old caches, and no DSN logging during initialization. This change does not purge caches from older builds or modify apps already installed.
 

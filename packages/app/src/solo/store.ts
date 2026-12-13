@@ -3,6 +3,7 @@ import type { Action } from '@atlas/engine';
 import { File, Paths } from 'expo-file-system';
 import { create } from 'zustand';
 import { trackGame } from '../telemetry/analytics.ts';
+import { warnOnce } from '../warnOnce.ts';
 import { deserialize, serialize } from './save.ts';
 import { botToMove, inProgress, playBot, playHuman, rematch, startSolo, type SoloConfig, type SoloGame } from './solo.ts';
 
@@ -21,12 +22,8 @@ interface SoloStore {
 
 type Saved = { kind: 'missing' | 'invalid' } | { kind: 'valid'; game: SoloGame };
 const file = (name = 'solo-game.json') => new File(Paths.document, name);
-let warned = false;
 function failure(): SaveError {
-  if (!warned) {
-    warned = true;
-    console.warn('[atlas:solo-save] Device save unavailable; previous save retained where possible.');
-  }
+  warnOnce('solo_save_unavailable');
   return 'save_unavailable';
 }
 

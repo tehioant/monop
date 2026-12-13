@@ -67,8 +67,8 @@ for (const boundary of ['mode', 'create', 'seek', 'play', 'haptic-reject', 'hapt
         },
       });
       for (let i = 0; i < 5; i++) { assert.doesNotThrow(() => signal('play')); await new Promise(setImmediate); }
-      const scope = boundary.startsWith('haptic') ? 'haptics' : 'audio';
-      assert.deepEqual(warnings, [[`[atlas:${scope}] Feedback unavailable; gameplay continues.`]]);
+      const event = boundary.startsWith('haptic') ? 'haptics_unavailable' : 'audio_unavailable';
+      assert.deepEqual(warnings, [[{ source: 'atlas', event }]]);
     } finally { console.warn = warn; settings.settings = { sound: true, haptics: false }; }
   });
 }
@@ -84,7 +84,7 @@ test('repeated settings save failures warn once while retaining UI error and rec
       assert.equal(store.getState().saveError, true);
       assert.equal(store.getState().settings.sound, false);
     }
-    assert.deepEqual(warnings, [['[atlas:settings-save] Settings could not be saved on this device.']]);
+    assert.deepEqual(warnings, [[{ source: 'atlas', event: 'settings_save_failed' }]]);
     fail = false; store.getState().change({ haptics: false });
     assert.equal(store.getState().saveError, false);
   } finally { console.warn = warn; }

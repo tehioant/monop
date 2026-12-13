@@ -2,6 +2,7 @@
 // another one when it is lost. What the messages mean is in `session.ts`; `store.ts` plugs this into the app.
 
 import { HEARTBEAT_MS, type ClientMessage, type ServerMessage } from '@atlas/server/protocol';
+import { warnOperational, type SocketWarning } from '../warnOnce.ts';
 import { backoff, decode, disconnected, encode, hello, receive, type Session } from './session.ts';
 
 /** What is used of a WebSocket. */
@@ -36,18 +37,18 @@ export function connection(socket: () => Socket, get: () => Session, set: (sessi
   let beat: ReturnType<typeof setInterval> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
 
-  const warned = new Set<string>();
-  const warn = (kind: string) => {
-    if (warned.has(kind)) return;
-    warned.add(kind);
-    console.warn(`[atlas:online] ${kind}; connection unavailable.`);
+  const warned = new Set<SocketWarning>();
+  const warn = (event: SocketWarning) => {
+    if (warned.has(event)) return;
+    warned.add(event);
+    warnOperational(event);
   };
   const send = (message: ClientMessage) => {
     const session = get();
     if (message.type === 'intent' && (!session.synced || session.lost !== null)) return;
     try {
       if (current?.readyState === OPEN) current.send(encode(message));
-    } catch { warn('Send failed'); lost(); }
+    } catch { warn('socket_send_failed'); lost(); }
   };
 
   const close = () => {
@@ -55,7 +56,7 @@ export function connection(socket: () => Socket, get: () => Session, set: (sessi
     clearTimeout(retry);
     const closed = current;
     current = null;
-    try { closed?.close(); } catch { warn('Close failed'); }
+    try { closed?.close(); } catch { warn('socket_close_failed'); }
   };
 
   /** The connection is gone: the session says whether another one is to be opened. */
@@ -69,7 +70,7 @@ export function connection(socket: () => Socket, get: () => Session, set: (sessi
   const open = () => {
     close();
     let opened: Socket;
-    try { opened = socket(); } catch { warn('Open failed'); lost(); return; }
+    try { opened = socket(); } catch { warn('socket_open_failed'); lost(); return; }
     current = opened;
     /** Heartbeats since the server was last heard from. */
     let missed = 0;
@@ -82,7 +83,7 @@ export function connection(socket: () => Socket, get: () => Session, set: (sessi
         packet = decode(String(event.data));
         result = receive(get(), packet);
       }
-      catch { warn('Invalid message'); lost(); return; }
+      catch { warn('socket_message_invalid'); lost(); return; }
       const { session, send: answers } = result;
       set(session, packet);
       answers.forEach(send);

@@ -23,7 +23,7 @@ export default function TutorialScreen() {
   const position = useMemo(() => tutorialPosition(session), [session]);
   const unavailable = position.kind === 'unavailable';
   useEffect(() => {
-    if (unavailable) warnOnce('tutorial', 'Practice game could not continue.');
+    if (unavailable) warnOnce('tutorial_unavailable');
   }, [unavailable]);
 
   const goHome = () => {

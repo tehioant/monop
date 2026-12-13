@@ -7,7 +7,7 @@ export function readLanguage(choice: LanguageChoice): Language {
   try {
     return resolveLanguage(choice, getLocales()[0]?.languageTag);
   } catch {
-    warnOnce('locale', 'Device locale unavailable; using English.');
+    warnOnce('locale_unavailable');
     return 'en';
   }
 }

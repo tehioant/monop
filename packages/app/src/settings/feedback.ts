@@ -51,11 +51,11 @@ async function play(sound: number): Promise<void> {
 /** Plays the sound of `cue` and its haptic, as far as the settings allow. Never throws: a game goes on without them. */
 export function signal(cue: Cue): void {
   const { sound, haptics } = useSettings.getState().settings;
-  if (sound) void play(SOUNDS[cue]).catch(() => warnOnce('audio', 'Feedback unavailable; gameplay continues.'));
+  if (sound) void play(SOUNDS[cue]).catch(() => warnOnce('audio_unavailable'));
   if (haptics) {
     // A missing native module may throw synchronously as well as reject its promise.
     try {
-      void HAPTICS[cue]?.().catch(() => warnOnce('haptics', 'Feedback unavailable; gameplay continues.'));
-    } catch { warnOnce('haptics', 'Feedback unavailable; gameplay continues.'); }
+      void HAPTICS[cue]?.().catch(() => warnOnce('haptics_unavailable'));
+    } catch { warnOnce('haptics_unavailable'); }
   }
 }

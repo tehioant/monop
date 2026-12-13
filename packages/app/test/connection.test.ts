@@ -121,31 +121,50 @@ test('the connection is closed for good when the session is out of its room, or 
   tick(60_000);
   assert.equal(sockets.length, 2);
 });
-for (const fault of ['constructor', 'send', 'close', 'malformed']) {
+for (const [fault, event] of [
+  ['constructor', 'socket_open_failed'], ['send', 'socket_send_failed'],
+  ['close', 'socket_close_failed'], ['malformed', 'socket_message_invalid'],
+] as const) {
   test(`external ${fault} failure is contained with bounded sanitized diagnostics and retry`, (t) => {
     t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
     const warnings: unknown[][] = []; t.mock.method(console, 'warn', (...args: unknown[]) => warnings.push(args));
     let session: Session = { ...offline('Bo', 'issued'), room, game: state, synced: true };
     const sockets: FakeSocket[] = [];
-    const server = connection(() => {
-      if (fault === 'constructor') throw Error('private token');
+    let attempts = 0;
+    const makeConnection = () => connection(() => {
+      attempts++;
+      if (fault === 'constructor') throw Error('private URL wss://example.invalid/BCDFG');
       const socket = new FakeSocket(); sockets.push(socket);
       if (fault === 'send') socket.send = () => { throw Error('private token'); };
       if (fault === 'close') socket.close = () => { throw Error('private token'); };
       return socket;
     }, () => session, next => { session = next; });
+    const failSocket = (socket: FakeSocket | undefined) => {
+      if (fault === 'constructor') return;
+      if (!socket) throw Error('expected a fake socket');
+      assert.doesNotThrow(() => socket.opens());
+      if (fault === 'malformed') assert.doesNotThrow(() => socket.onmessage?.({ data: '{private token' }));
+      if (fault === 'close') assert.doesNotThrow(() => socket.drops());
+    };
+    const server = makeConnection();
     assert.doesNotThrow(() => server.open());
-    if (fault === 'constructor') assert.equal(session.lost, 0);
-    else {
-      assert.doesNotThrow(() => sockets[0]!.opens());
-      if (fault === 'malformed') assert.doesNotThrow(() => sockets[0]!.onmessage?.({ data: '{private token' }));
-      if (fault === 'close') assert.doesNotThrow(() => sockets[0]!.drops());
-      assert.equal(session.lost, 0);
-    }
-    t.mock.timers.tick(500); t.mock.timers.tick(1000);
-    server.close(); t.mock.timers.tick(60_000);
-    assert.ok(warnings.length > 0 && warnings.length <= 2);
-    assert.ok(!JSON.stringify(warnings).includes('private'));
+    failSocket(sockets[0]);
+    assert.equal(session.lost, 0);
+    t.mock.timers.tick(499); assert.equal(attempts, 1);
+    t.mock.timers.tick(1); assert.equal(attempts, 2);
+    failSocket(sockets[1]);
+    assert.equal(session.lost, 1);
+    assert.equal(session.room, room);
+    assert.equal(session.game, state);
+    server.close(); t.mock.timers.tick(60_000); assert.equal(attempts, 2);
+    const warning = [{ source: 'atlas', event }];
+    assert.deepEqual(warnings, [warning]);
+
+    const another = makeConnection();
+    assert.doesNotThrow(() => another.open());
+    failSocket(sockets[2]);
+    another.close();
+    assert.deepEqual(warnings, [warning, warning]);
   });
 }
 

@@ -10,6 +10,7 @@ import { readLanguage } from '../i18n/deviceLanguage.ts';
 import { translate } from '../i18n/strings.ts';
 import { useSettings } from '../settings/store.ts';
 import { trackGame } from '../telemetry/analytics.ts';
+import { warnOperational } from '../warnOnce.ts';
 import { connection, type Socket } from './connection.ts';
 import { defaultName, intent, offline, type RoomRequest, type Session } from './session.ts';
 
@@ -48,7 +49,7 @@ export const useOnline = create<OnlineStore>((set, get) => {
   const warn = () => {
     if (warned) return;
     warned = true;
-    console.warn('[atlas:online] Device storage unavailable; session remains in memory.');
+    warnOperational('online_storage_unavailable');
   };
   const read = (key: string) => { try { return SecureStore.getItem(key); } catch { warn(); return null; } };
   const write = (key: string, value: string) => { try { SecureStore.setItem(key, value); } catch { warn(); } };
