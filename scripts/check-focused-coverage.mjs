@@ -7,14 +7,14 @@ const lanes = {
   app: {
     tests: ['packages/app/test/pace.test.ts', 'packages/app/test/cardText.test.ts'],
     sources: ['packages/app/src/table/pace.ts', 'packages/app/src/table/cardText.ts'],
-    // The admitted five pace cases do not include the two generated burst cases.
-    selection: ['--test-skip-pattern=/^all (12|100) substantive burst states remain ordered with bounded catch-up and final dwell$/'],
     lines: 98,
     branches: 95,
     cases: [
       'a burst of states is shown one at a time, each for its own time, none skipped',
       'a clock read late shows the next state, not the one after it',
       "the viewer's own move is shown at once, but never ahead of the states before it",
+      'all 12 substantive burst states remain ordered with bounded catch-up and final dwell',
+      'all 100 substantive burst states remain ordered with bounded catch-up and final dwell',
       'one advance never consumes a substantive state before an urgent follower',
       'a step is timed by what happened in it',
       'every card of the deck has a text that ends on what it is worth, and every action card its own',
@@ -29,7 +29,6 @@ const lanes = {
   server: {
     tests: ['packages/server/test/readiness.test.ts', 'packages/server/test/account-oidc.test.ts'],
     sources: ['packages/server/src/readiness.ts', 'packages/server/src/account/oidc.ts'],
-    selection: [],
     lines: 98,
     branches: 80,
     cases: [
@@ -84,7 +83,7 @@ for (const [name, lane] of Object.entries(lanes)) {
   const tap = join(output, `${name}.tap`);
   const lcov = join(output, `${name}.info`);
   const args = [
-    '--test', '--test-timeout=10000', '--test-concurrency=1', ...lane.selection,
+    '--test', '--test-timeout=10000', '--test-concurrency=1',
     '--experimental-test-coverage', '--test-coverage-include-all',
     `--test-coverage-lines=${lane.lines}`, `--test-coverage-branches=${lane.branches}`,
     ...lane.sources.map((file) => `--test-coverage-include=${file}`),

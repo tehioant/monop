@@ -46,5 +46,11 @@ jobs:
       - run: npm run check:toolchain
       - run: npm ci --ignore-scripts
       - run: npm run lint
+      - name: Check generated API reference
+        run: node scripts/generate-api-reference.mjs --check
+      - name: Check focused coverage floors
+        run: |
+          coverage_dir=$(mktemp -d "$RUNNER_TEMP/monop-coverage.XXXXXX")
+          node scripts/check-focused-coverage.mjs "$coverage_dir/reports"
       - name: Build mobile bundles
         run: npm run build
