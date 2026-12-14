@@ -33,6 +33,7 @@ test("--check rejects independent source changes without loading the server", as
     "docs/api-reference.md",
     `${server}/server.ts`,
     `${server}/readiness.ts`,
+    `${server}/db.ts`,
     routes,
     flows,
     `${server}/protocol.ts`,
@@ -54,6 +55,23 @@ test("--check rejects independent source changes without loading the server", as
   for (const [path, from, to, diagnostic] of [
     [routes, "app.post('/account/begin'", "app.put('/account/start'"],
     [routes, "flows.status(bearer(req))", "flows.status()"],
+    [
+      `${server}/server.ts`,
+      "  });\n  // The connections",
+      "  }, {prefix: '/v2'});\n  // The connections",
+    ],
+    [
+      `${server}/server.ts`,
+      "identityStore(sql), (token, cancelFlows)",
+      "identityStore(sql), undefined, (token, cancelFlows)",
+    ],
+    [routes, "if (erase)", "if (!erase)"],
+    [flows, "sha256url(verifier)", "sha256url(code)"],
+    [
+      `${server}/db.ts`,
+      "token, name: account.name",
+      "token, displayName: account.name",
+    ],
     [routes, "code(401)", "code(403)"],
     [routes, "{ url }", "{ redirect: url }"],
     [`${server}/readiness.ts`, "status: ready", "state: ready"],

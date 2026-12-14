@@ -1,8 +1,6 @@
 #!/bin/sh
 set -eu
-if [ "${1:-}" != --clean ]; then
-  exec env -i PATH="$PATH" LOCAL_METRICS="${LOCAL_METRICS:-0}" TMPDIR="${TMPDIR:-/tmp}" sh "$0" --clean
-fi
+exec env -i PATH="$PATH" LOCAL_METRICS="${LOCAL_METRICS:-0}" TMPDIR="${TMPDIR:-/tmp}" sh -eu <<'ROOM'
 umask 077
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-room.XXXXXXXX")
 cluster=$scratch/data
@@ -25,3 +23,4 @@ pg_ctl -D "$cluster" -l "$scratch/postgres.log" -o "-h 127.0.0.1 -p 55432 -k ''"
 NODE_ENV=development HOST=127.0.0.1 PORT=3000 \
   DATABASE_URL="postgres://atlas:$password@127.0.0.1:55432/postgres" \
   node packages/server/src/main.ts
+ROOM

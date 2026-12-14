@@ -24,11 +24,22 @@ Explicit Fastify registrations in the room server and its readiness and account 
 Literal handlers and the shared account error handler show the request sources, status branches, redirects and response bodies. This is not OpenAPI: implicit Fastify routes and provider contracts are excluded. Update the generator for new registration modules, prefixes or dynamic handlers.
 
 ```ts
-account.setErrorHandler((error, _req, reply) => {
+registerReadiness(app, async () => { await sql`select 1`; });
+
+await app.register(async (account) => {
+    account.setErrorHandler((error, _req, reply) => {
       const clientError = typeof error === 'object' && error && 'statusCode' in error &&
         typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500;
       reply.header('cache-control', 'no-store').code(clientError ? 400 : 503).send({ error: 'account_unavailable' });
     });
+    const apple = options.providers?.apple;
+    accountRoutes(account, options.providers ?? {}, identityStore(sql), (token, cancelFlows) => store.erase(
+      () => eraseAccount(sql, token, apple?.revoke?.bind(apple)),
+      id => { cancelFlows(id); connections.erase(id); rooms.eraseAccount(id); },
+    ));
+  });
+
+app.get('/ws', { websocket: true }, (socket) => serve(socket, sql, rooms, () => heard.add(socket), connections));
 
 app.get('/readyz', async (_request, reply) => {
     const ready = await probe();
@@ -48,7 +59,7 @@ app.addHook('preClose', async () => flows.close());
 
 app.get('/account', async (req, reply) => reply.headers(headers).send(await flows.status(bearer(req))));
 
-app.delete('/account', async (req, reply) => {
+if (erase) app.delete('/account', async (req, reply) => {
     const token = bearer(req);
     if (!token || !await store.account(token) || !await flows.duringErasure(() => erase(token, flows.erase))) {
       return reply.headers(headers).code(401).send({ error: 'invalid_token' });
@@ -99,23 +110,46 @@ return { providers: available, linked: account ? await store.providers(account.i
 // begin
 const { provider, mode, challenge } = body;
 // Guard: closed || !isProvider(provider) || !proof(challenge) || (mode !== 'link' && mode !== 'restore')
+// Guard: !adapter
 // Guard: mode === 'link'
 // Guard: !token
+// Guard: revision === erasureRevision
+// Guard: !owner
+// Guard: closed || now() >= deadline || pending.size >= MAX_PENDING
 return authorization;
 
 // callback
 const { state, code, error } = body;
 // Guard: !proof(state)
+// Guard: !adapter || !attempt || attempt.provider !== provider || attempt.exchanging || !current(pending, state, attempt)
 // Guard: error !== undefined || typeof code !== 'string' || !code || code.length > 4096
+// Guard: !identity || identity.provider !== provider
+// Guard: !current(pending, state, attempt)
+// Guard: attempt.owner && bound && bound !== attempt.owner
+// Guard: await store.ownerOf(identity) !== bound
+// Guard: unbound && (erasing || attempt.revision !== erasureRevision)
+// Guard: !owner || !current(pending, state, attempt) || verified.size >= MAX_PENDING
 return claim;
 
 // redeem
 const { code, verifier } = body;
 // Guard: !proof(code) || !proof(verifier)
+// Guard: !claim || claim.redeeming || !current(verified, code, claim)
+// Guard: !timingSafeEqual(Buffer.from(claim.challenge), Buffer.from(sha256url(verifier)))
 // Guard: link && (!token || (await store.account(token))?.id !== owner)
+// Guard: claim.redeeming || !current(verified, code, claim)
+// Guard: claim.unbound && erasing
+// Guard: link
+// Guard: claim.unbound
+// Guard: await write
 // Possible result: { linked: true }
 // Possible result: await store.restore(identity, owner)
+// Guard: verified.get(code) === claim
 return result;
+
+// Session restore return paths (db.ts)
+return;
+return { token, name: account.name };
 ```
 
 ## Room WebSocket messages
