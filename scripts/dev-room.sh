@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 if [ "${1:-}" != --clean ]; then
-  exec env -i PATH="$PATH" TMPDIR="${TMPDIR:-/tmp}" sh "$0" --clean
+  exec env -i PATH="$PATH" LOCAL_METRICS="${LOCAL_METRICS:-0}" TMPDIR="${TMPDIR:-/tmp}" sh "$0" --clean
 fi
 umask 077
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/atlas-room.XXXXXXXX")

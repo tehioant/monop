@@ -15,7 +15,7 @@ Before enabling monitoring, agree on the deployed target, an independent observe
 
 ## View HTTP metrics locally
 
-With a disposable local database configured, start the development server from the repository root:
+From the repository root, run `LOCAL_METRICS=1 npm run dev:room` for the [disposable loopback setup](../README.md#4-optional-run-an-online-room-locally). If you already have a dedicated local database configured, use:
 
 ```sh
 NODE_ENV=development LOCAL_METRICS=1 npm start -w @atlas/server
@@ -23,4 +23,4 @@ NODE_ENV=development LOCAL_METRICS=1 npm start -w @atlas/server
 
 In another terminal, run `curl -i http://127.0.0.1:3000/readyz` using the default host and port. Watch the server terminal for a `local_http` JSON line after each Fastify HTTP response. `requests` counts responses since startup and `meanMs` is their average elapsed time in milliseconds, including failed responses. These metrics do not measure WebSocket messages.
 
-Both settings are required. Restart without `LOCAL_METRICS` to disable the viewer. It keeps only a count and a running duration total in memory, prints no request data or identifiers, and adds no endpoint or collector.
+`dev:room` sets `NODE_ENV=development` itself. Both settings are required. Restart without `LOCAL_METRICS` to disable the viewer. It keeps only a count and a running duration total in memory, prints no request data or identifiers, and adds no endpoint or collector.

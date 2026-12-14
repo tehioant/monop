@@ -33,6 +33,49 @@ function calls(node) {
 }
 
 const handlers = [];
+function routeTransport(args, path) {
+  const options = args[1];
+  let transport = "HTTP";
+  if (args.length === 3) {
+    if (
+      options.type !== "ObjectExpression" ||
+      options.properties.some(
+        (prop) => prop.computed || prop.type !== "Property",
+      )
+    ) {
+      throw new Error(`Expected literal route options in ${path}`);
+    }
+    const upgrade = options.properties.find(
+      (prop) => (prop.key.name ?? prop.key.value) === "websocket",
+    );
+    if (upgrade && typeof upgrade.value.value !== "boolean")
+      throw new Error(`Expected a literal websocket flag in ${path}`);
+    if (upgrade?.value.value) transport = "WebSocket upgrade";
+  }
+  return transport;
+}
+
+function httpDetails(call, slice, transport) {
+  let auth = "—";
+  let statuses = "—";
+  if (transport === "HTTP") {
+    handlers.push(`${slice(call)};`);
+    const codes = [];
+    auth = "No";
+    for (const { callee, arguments: values } of calls(call)) {
+      if (callee.name === "bearer") auth = "Yes";
+      if (!slice(callee).startsWith("reply.")) continue;
+      const name = callee.property?.name;
+      if (name === "code" || name === "status") codes.push(slice(values[0]));
+      if (name === "redirect") codes.push(values[1] ? slice(values[1]) : "302");
+    }
+    statuses = codes.length
+      ? codes.map((code) => `\`${code}\``).join(", ")
+      : "200 (default)";
+  }
+  return { auth, statuses };
+}
+
 function routeRows(file, entry) {
   const path = `${server}/${file}`;
   const { body, slice } = source(path);
@@ -66,7 +109,7 @@ function routeRows(file, entry) {
     if (method === "setErrorHandler" || method === "addHook")
       handlers.push(`${slice(call)};`);
     if (!methods.test(method)) continue;
-    const [url, options] = args;
+    const [url] = args;
     if (
       url?.type !== "Literal" ||
       typeof url.value !== "string" ||
@@ -74,41 +117,8 @@ function routeRows(file, entry) {
     ) {
       throw new Error(`Expected a literal route path in ${path}`);
     }
-    let transport = "HTTP";
-    if (args.length === 3) {
-      if (
-        options.type !== "ObjectExpression" ||
-        options.properties.some(
-          (prop) => prop.computed || prop.type !== "Property",
-        )
-      ) {
-        throw new Error(`Expected literal route options in ${path}`);
-      }
-      const upgrade = options.properties.find(
-        (prop) => (prop.key.name ?? prop.key.value) === "websocket",
-      );
-      if (upgrade && typeof upgrade.value.value !== "boolean")
-        throw new Error(`Expected a literal websocket flag in ${path}`);
-      if (upgrade?.value.value) transport = "WebSocket upgrade";
-    }
-    let auth = "—";
-    let statuses = "—";
-    if (transport === "HTTP") {
-      handlers.push(`${slice(call)};`);
-      const codes = [];
-      auth = "No";
-      for (const { callee, arguments: values } of calls(call)) {
-        if (callee.name === "bearer") auth = "Yes";
-        if (!slice(callee).startsWith("reply.")) continue;
-        const name = callee.property?.name;
-        if (name === "code" || name === "status") codes.push(slice(values[0]));
-        if (name === "redirect")
-          codes.push(values[1] ? slice(values[1]) : "302");
-      }
-      statuses = codes.length
-        ? codes.map((code) => `\`${code}\``).join(", ")
-        : "200 (default)";
-    }
+    const transport = routeTransport(args, path);
+    const { auth, statuses } = httpDetails(call, slice, transport);
     rows.push(
       `| ${method.toUpperCase()} | \`${url.value}\` | ${transport} | ${auth} | ${statuses} | [${entry}](../${path}) |`,
     );
