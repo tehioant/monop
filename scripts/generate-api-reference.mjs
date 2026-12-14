@@ -19,23 +19,42 @@ function source(path) {
   };
 }
 
-function* calls(node) {
+function* nodes(node) {
   if (!node?.type) return;
-  if (node.type === "CallExpression") yield node;
+  yield node;
   for (const child of Object.values(node)) {
-    if (Array.isArray(child)) for (const item of child) yield* calls(item);
-    else yield* calls(child);
+    if (Array.isArray(child)) for (const item of child) yield* nodes(item);
+    else yield* nodes(child);
   }
 }
 
+function calls(node) {
+  return nodes(node).filter((child) => child.type === "CallExpression");
+}
+
+const handlers = [];
 function routeRows(file, entry) {
   const path = `${server}/${file}`;
-  const fn = source(path).body.find(
+  const { body, slice } = source(path);
+  const fn = body.find(
     (node) => node.declaration?.id?.name === entry,
   )?.declaration;
   if (!fn?.body) throw new Error(`Missing route entry ${entry} in ${path}`);
+  if (entry === "startServer") {
+    for (const helper of ["registerReadiness", "accountRoutes"]) {
+      if (!calls(fn.body).some(({ callee }) => callee.name === helper))
+        throw new Error(`Missing Fastify registration: ${helper}`);
+    }
+  }
   const rows = [];
-  for (const { callee, arguments: args } of calls(fn.body)) {
+  if (entry === "accountRoutes") {
+    for (const node of body) {
+      if (["record", "bearer"].includes(node.id?.name))
+        handlers.push(slice(node));
+    }
+  }
+  for (const call of calls(fn.body)) {
+    const { callee, arguments: args } = call;
     if (
       callee.type !== "MemberExpression" ||
       !["app", "account"].includes(callee.object.name)
@@ -44,6 +63,8 @@ function routeRows(file, entry) {
     const method = callee.property.name ?? callee.property.value;
     if (method === "route" || !method)
       throw new Error(`Unsupported Fastify registration in ${path}`);
+    if (method === "setErrorHandler" || method === "addHook")
+      handlers.push(`${slice(call)};`);
     if (!methods.test(method)) continue;
     const [url, options] = args;
     if (
@@ -70,8 +91,26 @@ function routeRows(file, entry) {
         throw new Error(`Expected a literal websocket flag in ${path}`);
       if (upgrade?.value.value) transport = "WebSocket upgrade";
     }
+    let auth = "—";
+    let statuses = "—";
+    if (transport === "HTTP") {
+      handlers.push(`${slice(call)};`);
+      const codes = [];
+      auth = "No";
+      for (const { callee, arguments: values } of calls(call)) {
+        if (callee.name === "bearer") auth = "Yes";
+        if (!slice(callee).startsWith("reply.")) continue;
+        const name = callee.property?.name;
+        if (name === "code" || name === "status") codes.push(slice(values[0]));
+        if (name === "redirect")
+          codes.push(values[1] ? slice(values[1]) : "302");
+      }
+      statuses = codes.length
+        ? codes.map((code) => `\`${code}\``).join(", ")
+        : "200 (default)";
+    }
     rows.push(
-      `| ${method.toUpperCase()} | \`${url.value}\` | ${transport} | [${entry}](../${path}) |`,
+      `| ${method.toUpperCase()} | \`${url.value}\` | ${transport} | ${auth} | ${statuses} | [${entry}](../${path}) |`,
     );
   }
   if (!rows.length) throw new Error(`No routes found in ${path}`);
@@ -84,12 +123,25 @@ const rows = [
   ...routeRows("account/routes.ts", "accountRoutes"),
 ];
 
+function exported(path, names) {
+  const { body, slice } = source(path);
+  return names
+    .map((name) => {
+      const node = body.find(
+        ({ declaration: d, type }) =>
+          type === "ExportNamedDeclaration" &&
+          (d?.id?.name === name ||
+            d?.declarations?.some((item) => item.id.name === name)),
+      );
+      if (!node)
+        throw new Error(`Missing exported wire declaration ${name} in ${path}`);
+      return slice(node);
+    })
+    .join("\n\n");
+}
+
 const protocolPath = `${server}/protocol.ts`;
-const protocol = source(protocolPath);
-const declarations = protocol.body.filter(
-  (node) => node.type === "ExportNamedDeclaration",
-);
-const wire = [
+const wire = exported(protocolPath, [
   "PROTOCOL_VERSION",
   "HEARTBEAT_MS",
   "Versioned",
@@ -98,20 +150,71 @@ const wire = [
   "RoomPlayer",
   "Deadline",
   "ErrorCode",
-]
-  .map((name) => {
-    const node = declarations.find(
-      ({ declaration: d }) =>
-        d?.id?.name === name ||
-        d?.declarations?.some((item) => item.id.name === name),
-    );
-    if (!node)
-      throw new Error(
-        `Missing exported wire declaration ${name} in ${protocolPath}`,
+]);
+const engine = "packages/engine/src";
+const payloads = exported(`${engine}/types.ts`, [
+  "PlayerId",
+  "GameOptions",
+  "CountryStack",
+  "Phase",
+  "Effect",
+  "Action",
+  "Play",
+  "LogEntry",
+  "PlayerView",
+]);
+const ids = exported(`${engine}/cards.ts`, ["CardId", "CountryId", "PerkId"]);
+
+const flowPath = `${server}/account/flows.ts`;
+const accountTypes = exported(flowPath, [
+  "providers",
+  "Provider",
+  "isProvider",
+  "Session",
+]);
+function flowExcerpts() {
+  const { body, slice } = source(flowPath);
+  const proof = body.find((node) =>
+    node.declarations?.some((item) => item.id.name === "proof"),
+  );
+  if (!proof) throw new Error(`Missing account proof validator in ${flowPath}`);
+  const fn = body.find(
+    (node) => node.declaration?.id?.name === "accountFlows",
+  ).declaration;
+  const methods = fn.body.body.find((node) => node.type === "ReturnStatement")
+    .argument.properties;
+  const excerpts = ["status", "begin", "callback", "redeem"]
+    .map((name) => {
+      const method = methods.find((prop) => prop.key.name === name);
+      if (!method)
+        throw new Error(`Missing account flow ${name} in ${flowPath}`);
+      const lines = [`// ${name}`];
+      // Keep input bindings, auth/validation guards and return paths in source order.
+      const parts = [...nodes(method.value.body)].sort(
+        (a, b) => a.range[0] - b.range[0],
       );
-    return protocol.slice(node);
-  })
-  .join("\n\n");
+      for (const node of parts) {
+        if (
+          node.type === "VariableDeclaration" &&
+          /\b(body|token)\b/.test(slice(node))
+        )
+          lines.push(slice(node));
+        if (
+          node.type === "IfStatement" &&
+          /\b(token|mode|proof|isProvider|error)\b/.test(slice(node.test))
+        ) {
+          lines.push(`// Guard: ${slice(node.test)}`);
+        }
+        if (node.type === "AssignmentExpression" && node.left.name === "result")
+          lines.push(`// Possible result: ${slice(node.right)}`);
+        if (node.type === "ReturnStatement" && node.argument)
+          lines.push(slice(node));
+      }
+      return lines.join("\n");
+    })
+    .join("\n\n");
+  return `${slice(proof)}\n\n${excerpts}`;
+}
 
 const markdown = `<!-- Generated by ${script}; do not edit. -->
 # Monop API reference
@@ -122,11 +225,29 @@ Regenerate from the repository root with \`${script}\`. Check for drift with the
 
 Explicit Fastify registrations in the room server and its readiness and account helpers. The table covers the app, provider callback, and operator-facing readiness surfaces; it does not imply a deployed host or enabled sign-in providers.
 
-| Method | Path | Transport | Registration |
-| --- | --- | --- | --- |
+| Method | Path | Transport | Reads bearer? | Handler status | Registration |
+| --- | --- | --- | --- | --- | --- |
 ${rows.join("\n")}
 
-This is a route inventory, not OpenAPI: it omits implicit Fastify routes, HTTP payloads, status codes, authentication requirements, and provider-specific contracts. See the linked handlers and [account setup](account.md) for those details. The checker reads the listed source entries and their literal route registrations; update it if the server adds another registration module or changes to prefixed or dynamic registration.
+“Reads bearer” means the handler calls the bearer parser, not that every request requires a token. Account status accepts anonymous requests; deleting an account requires its token, and linking checks the owner at begin and redeem. See [account setup](account.md).
+
+## HTTP requests and replies
+
+Literal handlers and the shared account error handler show the request sources, status branches, redirects and response bodies. This is not OpenAPI: implicit Fastify routes and provider contracts are excluded. Update the generator for new registration modules, prefixes or dynamic handlers.
+
+\`\`\`ts
+${handlers.join("\n\n")}
+\`\`\`
+
+### Account payloads
+
+Selected [flow](../${flowPath}) declarations, input fields, guard conditions and results (not executable code). The callback consumes the query as its body argument. Restoring returns a \`Session\`.
+
+\`\`\`ts
+${accountTypes}
+
+${flowExcerpts()}
+\`\`\`
 
 ## Room WebSocket messages
 
@@ -136,7 +257,15 @@ Both peers send one JSON object per text message, using \`Versioned<ClientMessag
 ${wire}
 \`\`\`
 
-The nested engine types \`Action\`, \`PlayerId\`, and \`PlayerView\` are defined in the [engine](../packages/engine/src/types.ts), not expanded here. This reference omits transport limits, gameplay rules, and runtime validation behavior; generating or checking it does not start the server or prove compatibility on a live connection.
+### Nested payloads
+
+[Engine declarations](../${engine}/types.ts) for intents and player views, including [ID types](../${engine}/cards.ts). Catalog values, transport limits, gameplay rules and runtime validation are outside this source check. It does not start the server or prove compatibility on a live connection.
+
+\`\`\`ts
+${ids}
+
+${payloads}
+\`\`\`
 `;
 
 const args = process.argv.slice(2);
