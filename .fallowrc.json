@@ -1,0 +1,40 @@
+{
+  "rules": { "complexity-crap": "off" },
+  "entry": [
+    "scripts/*.test.mjs",
+    "packages/app/scripts/make-sounds.ts",
+    "packages/app/src/app/**/*.{ts,tsx}",
+    "packages/server/src/main.ts",
+    "packages/bots/src/cli.ts",
+    "packages/*/test/**/*.test.ts"
+  ],
+  "boundaries": {
+    "zones": [
+      { "name": "engine", "patterns": ["packages/engine/src/**"] },
+      { "name": "bots", "patterns": ["packages/bots/src/**"] },
+      {
+        "name": "server",
+        "patterns": ["packages/server/src/**"],
+        "publicFiles": ["packages/server/src/protocol.ts"]
+      },
+      { "name": "app", "patterns": ["packages/app/src/**"] }
+    ],
+    "rules": [
+      { "from": "engine", "allow": [] },
+      { "from": "bots", "allow": ["engine"] },
+      { "from": "server", "allow": ["engine", "bots"] },
+      { "from": "app", "allow": ["engine", "bots", "server"] }
+    ]
+  },
+  "duplicates": {
+    "mode": "strict",
+    "minTokens": 100,
+    "minLines": 8,
+    "ignore": ["**/test/**"]
+  },
+  "health": {
+    "maxCyclomatic": 20,
+    "maxCognitive": 30,
+    "ignore": ["**/test/**"]
+  }
+}

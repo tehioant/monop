@@ -54,6 +54,10 @@ node --test --test-name-pattern='native invite intake' packages/app/test/invite-
 node --test --test-name-pattern='^authenticated account removal' packages/server/test/account-routes.test.ts
 ```
 
+`npm run lint` runs Oxlint and the pinned Fallow CLI. In workspace source, engine can't depend on other workspaces; bots can import engine; server can import both; app can import both and the server's public protocol, not its internals. This checks resolved static edges, not arbitrary computed module names. Test code is outside these zones.
+
+New dead files, unused exports, unused locals and strict duplicate blocks (100 tokens and 8 lines) fail lint. The function limits are 20 cyclomatic and 30 cognitive complexity. Duplication and complexity exclude tests. The `.fallow-debt.json` and `.fallow-health.json` files record existing findings by identity, not a budget for new ones. Review removals with `node_modules/.bin/fallow baselines prune --help`; don't regenerate allowances to make lint green. The staged hook isn't a substitute for this whole-project check.
+
 These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
 
 ### Check dependency advisories

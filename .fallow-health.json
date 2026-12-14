@@ -1,0 +1,200 @@
+{
+  "kind": "health",
+  "finding_counts": {
+    "packages/app/src/online/session.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/app/src/online/store.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "packages/app/src/online/wire.ts": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/app/src/table/Table.tsx": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
+    "packages/app/src/table/parts.tsx": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/engine/src/engine.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/server/src/account/flows.ts": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/check-advisories.mjs": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/generate-api-reference.mjs": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    }
+  },
+  "identity_finding_counts": {
+    "packages/app/src/online/session.ts\u0000receive": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/app/src/online/store.ts\u0000<arrow>": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "packages/app/src/online/wire.ts\u0000validAction": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "packages/app/src/online/wire.ts\u0000validPhase": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "packages/app/src/online/wire.ts\u0000validState": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/app/src/table/Table.tsx\u0000Table": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
+    "packages/app/src/table/parts.tsx\u0000CardView": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/engine/src/engine.ts\u0000applyAction": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "packages/engine/src/engine.ts\u0000legalActions": {
+      "complexity_critical": {
+        "count": 1
+      }
+    },
+    "packages/server/src/account/flows.ts\u0000callback": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/check-advisories.mjs\u0000publicInventory": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "scripts/generate-api-reference.mjs\u0000routeRows": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "packages/server/src/server.ts:high impact",
+    "packages/app/src/online/store.ts:high impact",
+    "packages/app/src/online/session.ts:high impact",
+    "packages/app/src/table/actions.ts:high impact",
+    "packages/app/src/table/Table.tsx:high impact",
+    "packages/app/src/online/wire.ts:untested risk",
+    "packages/app/src/solo/store.ts:high impact",
+    "packages/app/src/table/cardText.ts:high impact",
+    "packages/app/src/app/account.tsx:untested risk",
+    "packages/app/src/account/client.ts:untested risk",
+    "packages/server/src/account/flows.ts:high impact",
+    "packages/app/src/table/prompts.ts:high impact",
+    "packages/app/src/table/parts.tsx:complexity",
+    "packages/app/src/i18n/locale.tsx:high impact",
+    "packages/server/src/rooms.ts:high impact",
+    "packages/app/src/i18n/strings.ts:high impact",
+    "packages/app/src/table/usePaced.ts:high impact",
+    "scripts/check-advisories.mjs:untested risk",
+    "packages/bots/src/heuristics.ts:untested risk",
+    "packages/engine/src/engine.ts:complexity",
+    "scripts/generate-api-reference.mjs:untested risk"
+  ],
+  "file_lines_categories": true
+}

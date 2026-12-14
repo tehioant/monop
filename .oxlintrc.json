@@ -1,4 +1,10 @@
 {
+  "overrides": [
+    {
+      "files": ["packages/*/src/**/*.{ts,tsx}"],
+      "rules": { "no-unused-vars": "error" }
+    }
+  ],
   "plugins": ["typescript"],
   "categories": {
     "correctness": "off"

@@ -14,12 +14,13 @@
     "check:advisories": "node scripts/check-advisories.mjs",
     "build": "npm run --no-if-present build --workspace @atlas/app",
     "format": "prettier --write",
-    "lint": "oxlint packages/app packages/server packages/engine packages/bots",
+    "lint": "oxlint packages/app packages/server packages/engine packages/bots && fallow --no-cache --format github-annotations --quiet --fail-on-issues --fail-on-parse-error --baseline .fallow-debt.json --health-baseline .fallow-health.json --baseline-mode identity",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
+    "fallow": "3.54.0",
     "oxlint": "1.97.0",
     "prettier": "3.9.10",
     "typescript": "^7.0.2"
