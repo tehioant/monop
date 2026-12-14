@@ -7,17 +7,150 @@ Regenerate from the repository root with `node scripts/generate-api-reference.mj
 
 Explicit Fastify registrations in the room server and its readiness and account helpers. The table covers the app, provider callback, and operator-facing readiness surfaces; it does not imply a deployed host or enabled sign-in providers.
 
-| Method | Path | Transport | Registration |
-| --- | --- | --- | --- |
-| GET | `/ws` | WebSocket upgrade | [startServer](../packages/server/src/server.ts) |
-| GET | `/readyz` | HTTP | [registerReadiness](../packages/server/src/readiness.ts) |
-| GET | `/account` | HTTP | [accountRoutes](../packages/server/src/account/routes.ts) |
-| DELETE | `/account` | HTTP | [accountRoutes](../packages/server/src/account/routes.ts) |
-| POST | `/account/begin` | HTTP | [accountRoutes](../packages/server/src/account/routes.ts) |
-| GET | `/account/callback/:provider` | HTTP | [accountRoutes](../packages/server/src/account/routes.ts) |
-| POST | `/account/redeem` | HTTP | [accountRoutes](../packages/server/src/account/routes.ts) |
+| Method | Path | Transport | Reads bearer? | Handler status | Registration |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/ws` | WebSocket upgrade | — | — | [startServer](../packages/server/src/server.ts) |
+| GET | `/readyz` | HTTP | No | `ready ? 200 : 503` | [registerReadiness](../packages/server/src/readiness.ts) |
+| GET | `/account` | HTTP | Yes | 200 (default) | [accountRoutes](../packages/server/src/account/routes.ts) |
+| DELETE | `/account` | HTTP | Yes | `401`, `204` | [accountRoutes](../packages/server/src/account/routes.ts) |
+| POST | `/account/begin` | HTTP | Yes | `url ? 200 : 403` | [accountRoutes](../packages/server/src/account/routes.ts) |
+| GET | `/account/callback/:provider` | HTTP | No | `303` | [accountRoutes](../packages/server/src/account/routes.ts) |
+| POST | `/account/redeem` | HTTP | Yes | `result ? 200 : 403` | [accountRoutes](../packages/server/src/account/routes.ts) |
 
-This is a route inventory, not OpenAPI: it omits implicit Fastify routes, HTTP payloads, status codes, authentication requirements, and provider-specific contracts. See the linked handlers and [account setup](account.md) for those details. The checker reads the listed source entries and their literal route registrations; update it if the server adds another registration module or changes to prefixed or dynamic registration.
+“Reads bearer” means the handler calls the bearer parser, not that every request requires a token. Account status accepts anonymous requests; deleting an account requires its token, and linking checks the owner at begin and redeem. See [account setup](account.md).
+
+## HTTP requests and replies
+
+Literal handlers and the shared account error handler show the request sources, status branches, redirects and response bodies. This is not OpenAPI: implicit Fastify routes and provider contracts are excluded. Update the generator for new registration modules, prefixes or dynamic handlers.
+
+```ts
+registerReadiness(app, async () => { await sql`select 1`; });
+
+await app.register(async (account) => {
+    account.setErrorHandler((error, _req, reply) => {
+      const clientError = typeof error === 'object' && error && 'statusCode' in error &&
+        typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500;
+      reply.header('cache-control', 'no-store').code(clientError ? 400 : 503).send({ error: 'account_unavailable' });
+    });
+    const apple = options.providers?.apple;
+    accountRoutes(account, options.providers ?? {}, identityStore(sql), (token, cancelFlows) => store.erase(
+      () => eraseAccount(sql, token, apple?.revoke?.bind(apple)),
+      id => { cancelFlows(id); connections.erase(id); rooms.eraseAccount(id); },
+    ));
+  });
+
+app.get('/ws', { websocket: true }, (socket) => serve(socket, sql, rooms, () => heard.add(socket), connections));
+
+app.get('/readyz', async (_request, reply) => {
+    const ready = await probe();
+    return reply.header('cache-control', 'no-store').code(ready ? 200 : 503)
+      .send({ status: ready ? 'ready' : 'unavailable' });
+  });
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function bearer(req: FastifyRequest): string | undefined {
+  return /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(req.headers.authorization ?? '')?.[1];
+}
+
+app.addHook('preClose', async () => flows.close());
+
+app.get('/account', async (req, reply) => reply.headers(headers).send(await flows.status(bearer(req))));
+
+if (erase) app.delete('/account', async (req, reply) => {
+    const token = bearer(req);
+    if (!token || !await store.account(token) || !await flows.duringErasure(() => erase(token, flows.erase))) {
+      return reply.headers(headers).code(401).send({ error: 'invalid_token' });
+    }
+    return reply.headers(headers).code(204).send();
+  });
+
+app.post('/account/begin', { bodyLimit: 2048 }, async (req, reply) => {
+    const url = await flows.begin(record(req.body), bearer(req));
+    return reply.headers(headers).code(url ? 200 : 403).send(url ? { url } : { error: 'sign_in_unavailable' });
+  });
+
+app.get('/account/callback/:provider', async (req, reply) => {
+    const { provider } = record(req.params);
+    const query = record(req.query);
+    const code = isProvider(provider) ? await flows.callback(provider, query).catch(() => undefined) : undefined;
+    // Only an opaque, device-bound code crosses the native redirect. No account/provider credentials.
+    const cancelled = query.error === 'access_denied' || query.error === 'user_cancelled_authorize';
+    const fragment = code ? `code=${code}` : cancelled ? 'cancelled' : 'refused';
+    return reply.headers(headers).redirect(`atlas://account-auth#${fragment}`, 303);
+  });
+
+app.post('/account/redeem', { bodyLimit: 2048 }, async (req, reply) => {
+    const result = await flows.redeem(record(req.body), bearer(req));
+    return reply.headers(headers).code(result ? 200 : 403).send(result ?? { error: 'sign_in_refused' });
+  });
+```
+
+### Account payloads
+
+Selected [flow](../packages/server/src/account/flows.ts) declarations, input fields, guard conditions and results (not executable code). The callback consumes the query as its body argument. Restoring returns a `Session`.
+
+```ts
+export const providers = ['apple', 'google'] as const;
+
+export type Provider = typeof providers[number];
+
+export const isProvider = (value: unknown): value is Provider => providers.some(provider => provider === value);
+
+export type Session = { token: string; name: string };
+
+const proof = (value: unknown): value is string => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+
+// status
+const account = token ? await store.account(token) : undefined;
+return { providers: available, linked: account ? await store.providers(account.id) : [], authenticated: !!account };
+
+// begin
+const { provider, mode, challenge } = body;
+// Guard: closed || !isProvider(provider) || !proof(challenge) || (mode !== 'link' && mode !== 'restore')
+// Guard: !adapter
+// Guard: mode === 'link'
+// Guard: !token
+// Guard: revision === erasureRevision
+// Guard: !owner
+// Guard: closed || now() >= deadline || pending.size >= MAX_PENDING
+return authorization;
+
+// callback
+const { state, code, error } = body;
+// Guard: !proof(state)
+// Guard: !adapter || !attempt || attempt.provider !== provider || attempt.exchanging || !current(pending, state, attempt)
+// Guard: error !== undefined || typeof code !== 'string' || !code || code.length > 4096
+// Guard: !identity || identity.provider !== provider
+// Guard: !current(pending, state, attempt)
+// Guard: attempt.owner && bound && bound !== attempt.owner
+// Guard: await store.ownerOf(identity) !== bound
+// Guard: unbound && (erasing || attempt.revision !== erasureRevision)
+// Guard: !owner || !current(pending, state, attempt) || verified.size >= MAX_PENDING
+return claim;
+
+// redeem
+const { code, verifier } = body;
+// Guard: !proof(code) || !proof(verifier)
+// Guard: !claim || claim.redeeming || !current(verified, code, claim)
+// Guard: !timingSafeEqual(Buffer.from(claim.challenge), Buffer.from(sha256url(verifier)))
+// Guard: link && (!token || (await store.account(token))?.id !== owner)
+// Guard: claim.redeeming || !current(verified, code, claim)
+// Guard: claim.unbound && erasing
+// Guard: link
+// Guard: claim.unbound
+// Guard: await write
+// Possible result: { linked: true }
+// Possible result: await store.restore(identity, owner)
+// Guard: verified.get(code) === claim
+return result;
+
+// Session restore return paths (db.ts)
+return;
+return { token, name: account.name };
+```
 
 ## Room WebSocket messages
 
@@ -116,4 +249,123 @@ export type ErrorCode =
   | 'internal';
 ```
 
-The nested engine types `Action`, `PlayerId`, and `PlayerView` are defined in the [engine](../packages/engine/src/types.ts), not expanded here. This reference omits transport limits, gameplay rules, and runtime validation behavior; generating or checking it does not start the server or prove compatibility on a live connection.
+### Nested payloads
+
+[Engine declarations](../packages/engine/src/types.ts) for intents and player views, including [ID types](../packages/engine/src/cards.ts). Catalog values, transport limits, gameplay rules and runtime validation are outside this source check. It does not start the server or prove compatibility on a live connection.
+
+```ts
+export type CardId = string;
+
+export type CountryId = string;
+
+export type PerkId = (typeof COUNTRIES)[number]['perk'];
+
+export type PlayerId = number;
+
+export interface GameOptions {
+  /** 2 to 5. */
+  players: number;
+  /** 3 or 5. */
+  countriesToWin: number;
+}
+
+export interface CountryStack {
+  country: CountryId;
+  cities: CardId[];
+  /** The upgrades attached to the country, each raising its toll. Only a complete country has any. */
+  upgrades: CardId[];
+}
+
+export type Phase =
+  | { kind: 'draw'; player: PlayerId; remaining: number }
+  | { kind: 'play'; player: PlayerId }
+  | { kind: 'discard'; player: PlayerId }
+  /**
+   * `player` still owes `owed` coin to `receiver` and pays it card by card from their bank and laid cities.
+   * `queue` lists the players charged next, in order; each will owe `amount`.
+   */
+  | { kind: 'pay'; player: PlayerId; receiver: PlayerId; owed: number; amount: number; queue: PlayerId[] }
+  /**
+   * An action card of the turn player is about to hit `target`, and `player` may answer with a Veto or decline.
+   * `target` is asked first, then the turn player and `target` by turns, each only while they hold a Veto.
+   * `vetoes` counts the Vetoes played so far: an odd number cancels the card for `target`, and for nobody else.
+   * `queue` lists the opponents the card hits next, in order.
+   */
+  | { kind: 'veto'; player: PlayerId; target: PlayerId; vetoes: number; effect: Effect; queue: PlayerId[] }
+  | { kind: 'over'; winner: PlayerId | null };
+
+export type Effect = { amount: number } | { take: Play };
+
+export type Action =
+  /** Take the top card of the deck. */
+  | { type: 'draw' }
+  /** Take a face-up Market card instead; the Market is refilled from the deck at once. */
+  | { type: 'drawMarket'; card: CardId }
+  /** `country` is given for a wild city, and only then: the country it is laid as. */
+  | { type: 'lay'; card: CardId; country?: CountryId }
+  /** Moves one of the player's laid wild cities to another of its countries. Free: uses no play. */
+  | { type: 'reassign'; card: CardId; country: CountryId }
+  /**
+   * Play an action card for its effect; the card then goes to the discard pile, except an upgrade, which stays
+   * attached to its country.
+   * A Veto is played with no other field, and only in answer to a card: in a `veto` phase, never as a turn's play.
+   * The other fields say what the card is aimed at, and are present only for the cards that need them:
+   * `target` is the chosen opponent (Debt, Raid, Exchange, Seizure);
+   * `country` is the chosen country: one of the player's own for a Toll or an upgrade, the one a Seizure takes
+   * from `target`;
+   * `city` is the city a Raid takes from `target`;
+   * `give` and `take` are the cities an Exchange swaps, the player's own for one of `target`'s.
+   */
+  | {
+      type: 'play';
+      card: CardId;
+      target?: PlayerId;
+      country?: CountryId;
+      city?: CardId;
+      give?: CardId;
+      take?: CardId;
+    }
+  | { type: 'bank'; card: CardId }
+  /** Hands one banked card or laid city to the receiver of the payment in progress. */
+  | { type: 'pay'; card: CardId }
+  /** Lets the card at stake in a `veto` phase go on, rather than answer it with a Veto. */
+  | { type: 'decline' }
+  | { type: 'endTurn' }
+  | { type: 'discard'; card: CardId };
+
+export type Play = Extract<Action, { type: 'play' }>;
+
+export type LogEntry =
+  | (Action & { player: PlayerId })
+  /** The deck ran out: the discard pile was shuffled into a new deck. Logged before the action that needed a card. */
+  | { type: 'reshuffle' }
+  /** The Veto `player` has just played went back to their hand, not to the discard pile (the `vetoReturn` perk). */
+  | { type: 'return'; card: CardId; player: PlayerId }
+  | { type: 'gameOver'; winner: PlayerId | null };
+
+export interface PlayerView {
+  viewer: PlayerId;
+  options: GameOptions;
+  hand: CardId[];
+  /** By seat, the viewer included. */
+  players: {
+    handSize: number;
+    bank: CardId[];
+    /** `toll` is what a Toll played on the country would charge each opponent now, upgrades included. */
+    table: (CountryStack & { complete: boolean; toll: number })[];
+  }[];
+  deckSize: number;
+  discardTop: CardId | null;
+  market: CardId[];
+  /**
+   * Every country's perk, in card data order, and the players it is active for: those who hold the country
+   * complete, for as long as they do. (Two players can, with wild cities.)
+   */
+  perks: { country: CountryId; perk: PerkId; activeFor: PlayerId[] }[];
+  /** Whose turn it is, and how many more cards they may play in it. */
+  turn: { player: PlayerId; playsLeft: number };
+  /** The pending prompt: who must act, and how. */
+  phase: Phase;
+  log: LogEntry[];
+}
+```

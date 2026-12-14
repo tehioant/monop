@@ -60,6 +60,8 @@ Oxlint limits workspace source to 500 lines per file and 150 per function. Lower
 
 New dead files, unused exports, unused locals and strict duplicate blocks (100 tokens and 8 lines) fail lint. The function limits are 20 cyclomatic and 30 cognitive complexity. Duplication and complexity exclude tests. The `.fallow-debt.json` and `.fallow-health.json` files record existing findings by identity, not a budget for new ones. Review removals with `node_modules/.bin/fallow baselines prune --help`; don't regenerate allowances to make lint green. The staged hook isn't a substitute for this whole-project check.
 
+For local server diagnostics see [HTTP metrics](docs/readiness.md#view-http-metrics-locally).
+
 These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
 
 ### Check dependency advisories
@@ -126,9 +128,13 @@ This builds and installs the native debug app and starts Metro. It doesn't reque
 npx expo start --dev-client
 ```
 
+From the root after the first native build, `npm run dev:ios` starts Metro and opens the installed development client. Inspect the simulator with `xcrun simctl io booted screenshot atlas.png` from outside the checkout (one simulator booted). Confirm the home screen shows **Solo game**.
+
 Choose **Solo game** to play against bots on the simulator. Solo doesn't need the room server, PostgreSQL, or account configuration.
 
 ## 4. Optional: run an online room locally
+
+For a **disposable** session on macOS/Linux with PostgreSQL 18 tools (`initdb`, `pg_ctl`) on PATH, run `npm run dev:room` from the root as a non-root user. This creates a fresh loopback cluster on port 55432 and starts the server on 3000 without inherited account or database settings. Leave both ports free. From another terminal inspect `curl --fail --max-time 3 http://127.0.0.1:3000/readyz` (expect HTTP 200). Ctrl-C stops the session and removes its data. Use the steps below instead if you need persistence.
 
 Only for online development, use a dedicated local PostgreSQL database. The example below uses PostgreSQL 18 (as CI does) with `initdb`, `pg_ctl`, and `createdb` already on your `PATH`. In a separate shell, as your normal user, initialize the scratch cluster once. When prompted, use `local-dev-only` for this throwaway cluster (not a shared or production password):
 
