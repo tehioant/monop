@@ -58,6 +58,8 @@ node --test --test-name-pattern='^authenticated account removal' packages/server
 
 New dead files, unused exports, unused locals and strict duplicate blocks (100 tokens and 8 lines) fail lint. The function limits are 20 cyclomatic and 30 cognitive complexity. Duplication and complexity exclude tests. The `.fallow-debt.json` and `.fallow-health.json` files record existing findings by identity, not a budget for new ones. Review removals with `node_modules/.bin/fallow baselines prune --help`; don't regenerate allowances to make lint green. The staged hook isn't a substitute for this whole-project check.
 
+Oxlint also checks workspace source length (500 lines per file, 150 per function). Four path-specific limits in `.oxlintrc.json` preserve existing outliers. Lower them as those files shrink. Fallow checks for unused dependencies. To investigate inconsistent CI results without reruns, use the [flake report](docs/flaky-tests.md).
+
 These checks don't need PostgreSQL, the room server, or a simulator. Don't use root `npm test` for routine edits: it runs all workspace suites, including tests that create and drop real PostgreSQL databases, start a room server, and play through full games with scripted clients. Select a focused test relevant to your change instead.
 
 ### Check dependency advisories
