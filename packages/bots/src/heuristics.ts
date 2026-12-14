@@ -101,6 +101,7 @@ function isVeto(card: CardId): boolean {
  * Moving a wild city is rated only when the table is worth more after it, so a bot cannot move one back and
  * forth.
  */
+// oxlint-disable-next-line max-lines-per-function -- Existing function; remove when split.
 export function rate(view: PlayerView, depth: Depth): (action: Action) => number {
   const { viewer: me, phase, hand } = view;
   const tables = view.players.map((player): Table => new Map(player.table.map((s) => [s.country, s.cities])));

@@ -1,4 +1,22 @@
 {
+  "overrides": [
+    {
+      "files": ["packages/*/src/**/*.{ts,tsx}"],
+      "rules": {
+        "no-unused-vars": "error",
+        "max-lines": ["error", 500],
+        "max-lines-per-function": ["error", 150]
+      }
+    },
+    {
+      "files": ["packages/server/src/rooms.ts"],
+      "rules": { "max-lines": ["error", 626] }
+    },
+    {
+      "files": ["packages/engine/src/engine.ts"],
+      "rules": { "max-lines": ["error", 577] }
+    }
+  ],
   "plugins": ["typescript"],
   "categories": {
     "correctness": "off"

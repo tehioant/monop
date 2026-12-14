@@ -92,6 +92,7 @@ function spot(zone: Zone, viewer: number): { anchor: string; across: number; dow
   return Number(seat) === viewer ? { anchor: 'hand', across: 0.5, down: 0.5 } : { anchor: `seat:${seat}`, across: 0.6, down: 0 };
 }
 
+// oxlint-disable-next-line max-lines-per-function -- Existing function; remove when split.
 export function Table({ view, legal, names, onAction }: TableProps) {
   const t = useTranslation();
   const [selection, setSelection] = useState<Selection>({ ...NOTHING, at: view });
