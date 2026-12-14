@@ -12,3 +12,15 @@ promtool test rules ops/readiness/monop-alert.test.yml
 ```
 
 Before enabling monitoring, agree on the deployed target, an independent observer, and an existing maintainer notification destination. Confirm the probe avoids recording the body and strips endpoint details from notifications. Validate firing and recovery with synthetic test data before claiming the route works. No target, receiver, or credentials are configured here.
+
+## View HTTP metrics locally
+
+With a disposable local database configured, start the development server from the repository root:
+
+```sh
+NODE_ENV=development LOCAL_METRICS=1 npm start -w @atlas/server
+```
+
+In another terminal, run `curl -i http://127.0.0.1:3000/readyz` using the default host and port. Watch the server terminal for a `local_http` JSON line after each Fastify HTTP response. `requests` counts responses since startup and `meanMs` is their average elapsed time in milliseconds, including failed responses. These metrics do not measure WebSocket messages.
+
+Both settings are required. Restart without `LOCAL_METRICS` to disable the viewer. It keeps only a count and a running duration total in memory, prints no request data or identifiers, and adds no endpoint or collector.
