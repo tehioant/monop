@@ -126,7 +126,9 @@ export function report(inputs) {
     );
   if (
     new Set(attempts.map((a) => a.attempt)).size !== attempts.length ||
-    new Set(attempts.map((a) => a.jobId)).size !== attempts.length
+    new Set(attempts.map((a) => a.jobId)).size !== attempts.length ||
+    new Set(inputs.map(({ log }) => log.replaceAll("\r\n", "\n").trim()))
+      .size !== inputs.length
   )
     throw new Error("duplicate attempt");
   for (const { attempt, sha, pins, cases } of attempts) {

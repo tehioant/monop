@@ -56,7 +56,7 @@ node --test --test-name-pattern='^authenticated account removal' packages/server
 
 `npm run lint` runs Oxlint and the pinned Fallow CLI. In workspace source, engine can't depend on other workspaces; bots can import engine; server can import both; app can import both and the server's public protocol, not its internals. This checks resolved static edges, not arbitrary computed module names. Test code is outside these zones.
 
-Oxlint limits workspace source to 500 lines per file and 150 per function. Lower the four path-specific limits in `.oxlintrc.json` as those files shrink. Fallow checks for unused dependencies. For inconsistent test results, [compare saved CI attempts](docs/flaky-tests.md) instead of retrying.
+Oxlint limits workspace source to 500 lines per file and 150 per function. Lower the two file limits in `.oxlintrc.json` as those files shrink. Only `Table` and `rate` have inline function exceptions. Fallow checks for unused dependencies. For inconsistent test results, [compare saved CI attempts](docs/flaky-tests.md) instead of retrying.
 
 New dead files, unused exports, unused locals and strict duplicate blocks (100 tokens and 8 lines) fail lint. The function limits are 20 cyclomatic and 30 cognitive complexity. Duplication and complexity exclude tests. The `.fallow-debt.json` and `.fallow-health.json` files record existing findings by identity, not a budget for new ones. Review removals with `node_modules/.bin/fallow baselines prune --help`; don't regenerate allowances to make lint green. The staged hook isn't a substitute for this whole-project check.
 

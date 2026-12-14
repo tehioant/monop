@@ -32,6 +32,7 @@ function receipt(run, attempt, failed = [], revision = sha) {
   const lines = [
     "[command]/usr/bin/git log -1 --format=%H",
     revision,
+    `fixture job ${job.id}`,
     "Node expected 26.9.0, actual 26.9.0; npm expected 11.19.1, actual 11.19.1",
     "##[group]Run npm test",
     "> npm test --workspaces --if-present",
@@ -179,6 +180,9 @@ test("refuses reused check jobs and mismatched log timestamps", () => {
     fail = receipt(1, 2, ["app"]);
   fail.jobs.jobs[0].steps[0].started_at = "2026-01-02T00:00:00Z";
   assert.throws(() => report([pass, fail]), /invalid receipt/);
+  const copied = receipt(2, 1);
+  copied.log = pass.log.replaceAll("\n", "\r\n");
+  assert.throws(() => report([pass, copied]), /duplicate/);
   const reused = receipt(1, 2, ["app"]);
   reused.jobs.jobs[0].id = pass.jobs.jobs[0].id;
   assert.throws(() => report([pass, reused]), /duplicate/);
