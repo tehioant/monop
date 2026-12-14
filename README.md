@@ -126,9 +126,13 @@ This builds and installs the native debug app and starts Metro. It doesn't reque
 npx expo start --dev-client
 ```
 
+From the root after the first native build, `npm run dev:ios` starts Metro and opens the installed development client. Inspect the simulator with `xcrun simctl io booted screenshot atlas.png` from outside the checkout (one simulator booted). Confirm the home screen shows **Solo game**.
+
 Choose **Solo game** to play against bots on the simulator. Solo doesn't need the room server, PostgreSQL, or account configuration.
 
 ## 4. Optional: run an online room locally
+
+For a **disposable** session on macOS/Linux with PostgreSQL 18 tools (`initdb`, `pg_ctl`) on PATH, run `npm run dev:room` from the root as a non-root user. This creates a fresh loopback cluster on port 55432 and starts the server on 3000 without inherited account or database settings. Leave both ports free. From another terminal inspect `curl --fail --max-time 3 http://127.0.0.1:3000/readyz` (expect HTTP 200). Ctrl-C stops the session and removes its data. Use the steps below instead if you need persistence.
 
 Only for online development, use a dedicated local PostgreSQL database. The example below uses PostgreSQL 18 (as CI does) with `initdb`, `pg_ctl`, and `createdb` already on your `PATH`. In a separate shell, as your normal user, initialize the scratch cluster once. When prompted, use `local-dev-only` for this throwaway cluster (not a shared or production password):
 

@@ -10,6 +10,8 @@
     "node": "26.9.0"
   },
   "scripts": {
+    "dev:room": "sh scripts/dev-room.sh",
+    "dev:ios": "npm run ios -w @atlas/app -- --dev-client",
     "check:toolchain": "node scripts/check-toolchain.mjs",
     "check:advisories": "node scripts/check-advisories.mjs",
     "build": "npm run --no-if-present build --workspace @atlas/app",
