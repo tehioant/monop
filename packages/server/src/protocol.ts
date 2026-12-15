@@ -84,8 +84,9 @@ export type ServerMessage =
   | { type: 'pong' }
   /**
    * The game as the receiving player may see it, sent to every player when the game starts and after every
-   * applied intent. `stateVersion` starts at 1 and grows by 1 each time. A server restart restores the latest
-   * saved snapshot, which may be from mid-turn. The `state` that follows a `welcome` may have a lower
+   * applied intent. `stateVersion` starts at 1 and grows by 1 each time. On shutdown the server requests
+   * reconnect (WebSocket close code 1012) and checkpoints active games even mid-turn. Restart restores the
+   * latest committed snapshot. The `state` that follows a `welcome` may have a lower
    * `stateVersion` than the last one received: it replaces whatever the client knew.
    */
   | { type: 'state'; stateVersion: number; view: PlayerView; legalActions: Action[]; deadline?: Deadline; serverTime?: number; paused?: true }

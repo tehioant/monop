@@ -227,3 +227,61 @@ test('heartbeats answer while a reconnect waits for leave, without advancing gam
   assert.deepEqual(socket.sent.filter(m => m.type !== 'error' && m.type !== 'pong').map(m => m.type), ['welcome', 'room', 'state', 'room', 'state']);
   assert.equal(socket.sent.find(m => m.type === 'welcome').resumed, true);
 });
+
+test('shutdown freezes queued commands and late authentication before checkpointing', async () => {
+  const { rooms } = prepared();
+  const lookup = Promise.withResolvers<{ id: string; name: string }>();
+  const { serve } = handler(async (_, token) => token === 'slow' ? lookup.promise : { id: 'a', name: 'Ada' });
+  const active = new Socket();
+  const pending = new Socket();
+  for (const socket of [active, pending]) {
+    serve(socket, {}, rooms, () => {});
+    socket.emit('message', JSON.stringify({ v, type: 'hello', token: socket === active ? 'saved' : 'slow' }));
+  }
+  await flush();
+  assert.equal(active.sent.at(-1).stateVersion, 9);
+  const count = active.sent.length;
+  active.emit('message', JSON.stringify({ v, type: 'intent', action: { type: 'endTurn' }, stateVersion: 9 }));
+  rooms.stop();
+  lookup.resolve({ id: 'b', name: 'Bo' });
+  await flush();
+  assert.equal(active.sent.length, count);
+  assert.deepEqual(pending.sent, []);
+});
+
+test('shutdown stops admission and requests reconnect from every socket, even before hello', async () => {
+  const closed: number[] = [];
+  const clients = new Set([0, 1].map(() => ({ close(code: number) { closed.push(code); } })));
+  let accepting = true;
+  let ended = false;
+  const app = {
+    websocketServer: { clients }, server: { address: () => ({ port: 3000 }) },
+    async register() {}, get() {}, async listen() {}, async close() { accepting = false; },
+  };
+  const { startServer } = loadComponent(new URL('../src/server.ts', import.meta.url).pathname, {
+    './db.ts': { async openDatabase() { return { async end() { ended = true; } }; }, async loadSnapshots() { return []; } },
+    './diagnostics.ts': { createServerApp: () => app },
+  });
+  const server = await startServer({ port: 3000, host: 'localhost', databaseUrl: '' });
+  const closing = server.close();
+  assert.equal(accepting, false);
+  await closing;
+  assert.deepEqual(closed, [1012, 1012]);
+  assert.equal(ended, true);
+});
+
+test('connection and room lifecycle records contain only fixed events, never player or game data', async (t) => {
+  const logs = t.mock.method(console, 'info', () => {});
+  const { rooms } = prepared();
+  t.after(() => rooms.stop());
+  const socket = new Socket();
+  const { serve } = handler();
+  serve(socket, {}, rooms, () => {});
+  socket.emit('message', JSON.stringify({ v, type: 'hello', token: 'private' }));
+  await flush();
+  assert.equal(socket.sent.at(-1).stateVersion, 9);
+  socket.close();
+  await flush();
+  assert.deepEqual(logs.mock.calls.map(call => call.arguments),
+    ['room_restored', 'socket_opened', 'room_resumed', 'socket_closed'].map(event => [JSON.stringify({ level: 'info', event })]));
+});

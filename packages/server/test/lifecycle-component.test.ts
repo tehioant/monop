@@ -294,13 +294,17 @@ test('graceful shutdown settles expired deletions without discarding an unexpire
     const first = Promise.withResolvers<void>();
     const final = Promise.withResolvers<void>();
     const deletes: string[] = [];
-    const sql = (async (parts: TemplateStringsArray, code: string) => {
+    const sql = Object.assign(async (parts: TemplateStringsArray, code: string) => {
       if (parts[0]!.includes('select code')) return [...rows.values()];
+      if (parts[0]!.includes('insert into room_snapshots')) {
+        assert.equal(code, unrelated.code, 'never save an expired room');
+        return;
+      }
       assert.match(parts[0]!, /delete from room_snapshots where code/);
       deletes.push(code);
       await (deletes.length === 1 ? first.promise : final.promise);
       rows.delete(code);
-    }) as unknown as Sql;
+    }, { json: (value: unknown) => value }) as unknown as Sql;
     const store = roomWrites(sql);
     const restore = (snapshots: Snapshot[]) => new Rooms(() => game, () => { throw Error('unexpected bot'); }, store, snapshots, timing);
     const rooms = restore([snapshot, unrelated]);
@@ -338,4 +342,70 @@ test('graceful shutdown settles expired deletions without discarding an unexpire
     assert.equal(restored.playing('c'), true);
     await restored.stop();
   }
+});
+
+test('shutdown saves every active game at its current revision even while transport close stalls', async (t) => {
+  const saved: Snapshot[] = [];
+  const sql = Object.assign(async (parts: TemplateStringsArray, code: string, countriesToWin: number,
+    players: Snapshot['players'], startedAt: Date, stateVersion: number, game: GameState) => {
+    assert.match(parts[0]!, /insert into room_snapshots/);
+    saved.push({ code, countriesToWin, players, startedAt, stateVersion, game });
+  }, { json: (value: unknown) => value }) as unknown as Sql;
+  const store = roomWrites(sql);
+  const midTurn = applyAction(game, 0, legalActions(game, 0).find(a => a.type === 'bank')!);
+  const current = { ...snapshot, game: midTurn, stateVersion: 10 };
+  const away = { ...snapshot, code: 'HJKLM', players: [{ account: 'c', name: 'Cy' }, { account: 'd', name: 'Dee' }] };
+  const rooms = new Rooms(() => game, () => { throw Error('unexpected bot'); }, store, [current, away]);
+  rooms.resume({ account: 'a', name: '', send() {}, close() {} });
+  rooms.create({ account: 'e', name: '', send() {}, close() {} }, 3);
+  const sockets = Promise.withResolvers<void>();
+  t.after(() => sockets.resolve());
+  const closing = closeRoomResources(rooms, store, () => sockets.promise, async () => {});
+  await new Promise(setImmediate);
+  assert.deepEqual(saved, [current, away]);
+  sockets.resolve();
+  await closing;
+});
+
+test('shutdown never overwrites an in-flight permanent release with the old seat', async () => {
+  const gate = Promise.withResolvers<void>();
+  const seats: Snapshot['players'][] = [];
+  const sql = Object.assign(async (_parts: TemplateStringsArray, _code: string, _win: number, players: Snapshot['players']) => {
+    seats.push(players);
+    await gate.promise;
+  }, { json: (value: unknown) => value }) as unknown as Sql;
+  const store = roomWrites(sql);
+  const rooms = new Rooms(() => game, () => { throw Error('unexpected bot'); }, store, [snapshot]);
+  const member = { account: 'a', name: '', send() {}, close() {} };
+  rooms.resume(member);
+  const leaving = rooms.depart(member);
+  const closing = closeRoomResources(rooms, store, async () => {}, async () => {});
+  gate.resolve();
+  await Promise.all([leaving, closing]);
+  assert.equal(seats.length, 2);
+  assert.deepEqual(seats[1]![0], { account: null, departedAccount: 'a', name: 'Ada' });
+});
+
+test('shutdown drains later snapshots and closes storage even if a checkpoint fails', async (t) => {
+  const warnings = t.mock.method(console, 'warn', () => {});
+  const calls: string[] = [];
+  const sql = Object.assign(async (_parts: TemplateStringsArray, code: string) => {
+    calls.push(code);
+    if (code === snapshot.code) throw Error('private database details');
+  }, { json: (value: unknown) => value }) as unknown as Sql;
+  const store = roomWrites(sql);
+  const rooms = new Rooms(() => game, () => { throw Error('unexpected bot'); }, store, [snapshot, { ...snapshot, code: 'HJKLM' }]);
+  await assert.rejects(closeRoomResources(rooms, store, async () => {}, async () => { calls.push('end'); }), /save all active rooms/);
+  assert.deepEqual(calls, ['BCDFG', 'HJKLM', 'end']);
+  assert.deepEqual(warnings.mock.calls.map(call => call.arguments), [[JSON.stringify({ level: 'warn', event: 'room_write_failed' })]]);
+});
+
+test('a synchronous transport failure cannot bypass shutdown checkpoints or store cleanup', async () => {
+  const calls: string[] = [];
+  const sql = Object.assign(async (_parts: TemplateStringsArray, code: string) => { calls.push(code); },
+    { json: (value: unknown) => value }) as unknown as Sql;
+  const store = roomWrites(sql);
+  const rooms = new Rooms(() => game, () => { throw Error('unexpected bot'); }, store, [snapshot]);
+  await assert.rejects(closeRoomResources(rooms, store, () => { throw Error('transport'); }, async () => { calls.push('end'); }), /transport/);
+  assert.deepEqual(calls, ['BCDFG', 'end']);
 });
