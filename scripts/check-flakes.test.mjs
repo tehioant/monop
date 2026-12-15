@@ -85,6 +85,73 @@ test("retains failures and attributes opposite results to exact attempts, checko
   assert.doesNotMatch(JSON.stringify(result), /private/);
 });
 
+function timed(run, ms, failed = []) {
+  const input = receipt(run, 1, failed, String(run).repeat(40));
+  const step = input.jobs.jobs[0].steps[0];
+  const time = `2026-01-0${run}T00:00:00Z`;
+  input.log = input.log
+    .replaceAll(step.started_at, time)
+    .replace("1.2ms", `${ms}ms`)
+    .replace("duration_ms 2", `duration_ms ${ms + 1}`);
+  step.started_at = time;
+  return input;
+}
+
+test("flags a slow passing case against the preceding median without changing the flake verdict", () => {
+  const inputs = [timed(4, 200), timed(1, 90), timed(3, 900), timed(2, 100)];
+  const result = report(inputs);
+  assert.deepEqual(result.performance, {
+    comparedCases: 4,
+    regressions: [
+      {
+        workspace: "@atlas/app",
+        title: "same title",
+        attempt: "4/1",
+        ms: 200,
+        baseline: ["1/1", "2/1", "3/1"],
+        medianMs: 100,
+      },
+    ],
+  });
+  assert.deepEqual(result, report(inputs.reverse()));
+  assert.deepEqual(result.failures, []);
+  for (const [base, current] of [
+    [1, 100],
+    [150, 299],
+  ]) {
+    const evidence = [1, 2, 3].map((run) => timed(run, base));
+    const performance = report([...evidence, timed(4, current)]).performance;
+    assert.deepEqual(performance, { comparedCases: 4, regressions: [] });
+  }
+});
+
+test("does not pool failed runs, toolchain drift, inventory changes or ambiguous time order", () => {
+  const base = [timed(1, 10), timed(2, 10), timed(3, 10)];
+  const drift = timed(4, 500);
+  drift.log = drift.log.replaceAll("26.9.0", "26.8.0");
+  const changed = timed(4, 500);
+  changed.log = changed.log.replace("same title", "new title");
+  const tied = timed(4, 500);
+  tied.log = tied.log.replaceAll("01-04", "01-03");
+  tied.jobs.jobs[0].steps[0].started_at =
+    base[2].jobs.jobs[0].steps[0].started_at;
+  for (const extra of [
+    [],
+    [timed(4, 500, ["server"])],
+    [drift],
+    [changed],
+    [tied],
+  ]) {
+    assert.deepEqual(report([...base, ...extra]).performance, {
+      comparedCases: 0,
+      regressions: [],
+    });
+  }
+  const invalid = timed(4, 500);
+  invalid.log = invalid.log.replace("500ms", "9".repeat(400) + "ms");
+  assert.throws(() => report([...base, invalid]), /invalid receipt/);
+});
+
 test("refuses repeated attempts and incomplete or unrelated job evidence", () => {
   const pass = receipt(1, 1);
   assert.throws(

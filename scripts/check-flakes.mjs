@@ -61,7 +61,14 @@ function parse({ jobs, log }) {
   );
   const cases = parseCases(block.slice(block.indexOf(command) + 1));
   requireValid(cases.some((c) => c.failed) === (step.conclusion === "failure"));
-  return { attempt, sha, pins, cases, jobId: job.id };
+  return {
+    attempt,
+    sha,
+    pins,
+    cases,
+    jobId: job.id,
+    started: Date.parse(step.started_at),
+  };
 }
 
 function parseCases(lines) {
@@ -85,13 +92,15 @@ function parseCases(lines) {
     }
     // Node repeats failures after the summary, including diagnostic text.
     if (!workspace) continue;
-    const result = line.match(/^([✔✖]) (.+) \(\d+(?:\.\d+)?ms\)$/);
+    const result = line.match(/^([✔✖]) (.+) \((\d+(?:\.\d+)?)ms\)$/);
     if (result) {
-      const [, mark, title] = result;
+      const [, mark, title, duration] = result;
+      const ms = Number(duration);
+      requireValid(Number.isFinite(ms));
       requireValid(!titles.has(title));
       titles.add(title);
       if (mark === "✖") failed++;
-      cases.push({ workspace, title, failed: mark === "✖" });
+      cases.push({ workspace, title, failed: mark === "✖", ms });
     }
     if (line.startsWith("ℹ ")) {
       const n = titles.size;
@@ -114,6 +123,52 @@ function parseCases(lines) {
   }
   requireValid(!workspace && remaining.size === 0);
   return cases;
+}
+
+// Timing can change across revisions. Match the complete inventory, not case order.
+function performanceReport(attempts) {
+  const unavailable = { comparedCases: 0, regressions: [] };
+  if (attempts.length < 4) return unavailable;
+  const ordered = attempts.toSorted((a, b) => b.started - a.started);
+  const current = ordered[0];
+  if (
+    current.started === ordered[1].started ||
+    current.cases.some((c) => c.failed)
+  )
+    return unavailable;
+  const key = ({ workspace, title }) => JSON.stringify([workspace, title]);
+  const inventory = JSON.stringify(current.cases.map(key).sort());
+  const prior = ordered
+    .slice(1)
+    .filter(
+      (run) =>
+        run.pins === current.pins &&
+        !run.cases.some((c) => c.failed) &&
+        JSON.stringify(run.cases.map(key).sort()) === inventory,
+    );
+  if (prior.length < 3 || prior[2].started === prior[3]?.started)
+    return unavailable;
+  const baseline = prior.slice(0, 3).reverse();
+  const samples = baseline.map(
+    (run) => new Map(run.cases.map((c) => [key(c), c.ms])),
+  );
+  const regressions = [];
+  for (const c of current.cases) {
+    const medianMs = samples
+      .map((sample) => sample.get(key(c)))
+      .sort((a, b) => a - b)[1];
+    if (c.ms >= 2 * medianMs && c.ms - medianMs >= 100) {
+      regressions.push({
+        workspace: c.workspace,
+        title: c.title,
+        attempt: current.attempt,
+        ms: c.ms,
+        baseline: baseline.map((run) => run.attempt),
+        medianMs,
+      });
+    }
+  }
+  return { comparedCases: current.cases.length, regressions };
 }
 
 export function report(inputs) {
@@ -151,6 +206,7 @@ export function report(inputs) {
     })),
     failures,
     suspects,
+    performance: performanceReport(attempts),
   };
 }
 
