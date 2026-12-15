@@ -1,5 +1,7 @@
 # Working on Atlas (Monop)
 
+For UI or invite changes, see the [Expo client guide](packages/app/AGENTS.md). For room state, wire messages or diagnostics, see the [server guide](packages/server/AGENTS.md).
+
 - **Setup:** Use the Node/npm pair pinned in the root `package.json`. Follow [README setup](README.md#1-set-up-the-checkout) from the repository root; the root lockfile owns workspace dependencies.
 - **AI assistance:** Follow the [AI usage policy](docs/ai-usage.md) for approved tools and data, verification, and disclosure.
 - **Fast checks:** Use [focused verification](.agents/skills/monop-focused-verification/SKILL.md) to choose code or docs checks. For code, run `npm run lint` and `npm run typecheck` from the root, and test one operation or state transition on prepared inputs; mock external systems. Keep existing CI timeouts and meaningful assertions.
