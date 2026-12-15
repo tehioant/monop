@@ -102,14 +102,6 @@ function checkLines(text, context) {
   if (fenced) errors.push(`${guide}: unclosed command fence`);
 }
 
-if (import.meta.main) {
-  const { guides, errors } = checkInstructions(process.cwd());
-  console.log(`Checked ${guides.length} instruction files`);
-  if (errors.length) {
-    console.error(errors.join("\n"));
-    process.exitCode = 1;
-  }
-}
 function checkLinks(line, { guide, paths, local, read }, fail) {
   for (const [, link] of line.matchAll(/\]\(([^)]*)\)/g)) {
     if (/^(https?:|mailto:)/.test(link)) continue;
@@ -121,5 +113,14 @@ function checkLinks(line, { guide, paths, local, read }, fail) {
       (!path.endsWith(".md") || !hasHeading(read(path), fragment))
     )
       fail(`missing heading: ${link}`);
+  }
+}
+
+if (import.meta.main) {
+  const { guides, errors } = checkInstructions(process.cwd());
+  console.log(`Checked ${guides.length} instruction files`);
+  if (errors.length) {
+    console.error(errors.join("\n"));
+    process.exitCode = 1;
   }
 }
