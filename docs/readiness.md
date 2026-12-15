@@ -1,4 +1,22 @@
-# Server readiness and alerting
+# Readiness
+
+## Local agent readiness
+
+From the repository root, run `node scripts/check-instructions.mjs` for diagnostics or `node scripts/check-readiness.mjs` for JSON. No install, service, network or model is needed. This is a local repository score, **not a full Atlas assessment** or a server health check. Each signal is worth one point:
+
+- **Guides:** the root, app and server guides are present, and every discovered `AGENTS.md` is nonempty and passes the checks below.
+- **Exact pins:** root `package.json` declares exact Node and npm versions.
+- **Root scripts:** `lint`, `typecheck`, `test` and `build` have nonempty script definitions. This does not certify their behavior.
+
+The [weekly workflow](../.github/workflows/readiness.yml) runs Mondays at 06:17 UTC or by manual dispatch. Anything below the fixed 3/3 baseline fails the run. Subscribe to Actions failures for notifications. Compare the `readiness.json` artifacts by commit in the Actions runs (90-day retention requested), including failed scores. Fix the failing signal and rerun locally before requesting another run. A setup failure can prevent report generation; inspect the run log in that case.
+
+The checker follows the conventions in this checkout, not arbitrary Markdown or shell syntax:
+
+- Inline local Markdown links and simple `#` heading fragments resolve from the guide. External URLs are not fetched. Backticked paths containing `.` or `/` are guide-relative except for repository-root `packages/` paths. Symlinks, `.git` and `node_modules` are not followed.
+- Write commands as single backticked phrases or one per line in triple-backtick blocks. The checker looks up `npm run NAME`, `npm test` and `npm start` in the guide directory's manifest. For `node --test` it checks the test path and optional TAP reporter and literal anchored test-name prefix against top-level test declarations. Unrecognized commands fail; no documented command is executed.
+- Run `node --test --test-reporter=tap scripts/check-instructions.test.mjs` for the offline fixtures.
+
+## Server readiness and alerting
 
 `GET /readyz` checks the same PostgreSQL client as the room server. `200` means the probe succeeded; `503` means the check failed or did not finish in time. The body does not include database or request details. Readiness is not a request trace or a substitute for checking whether the observer itself is running.
 

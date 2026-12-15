@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -9,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { readiness } from "./check-readiness.mjs";
 import { checkInstructions } from "./check-instructions.mjs";
 
 function fixture(t) {
@@ -64,7 +66,11 @@ test("checks npm scripts and focused test commands without executing code", (t) 
   const fenced = (command) => ["```sh", command, "```"].join("\n");
   const command =
     "node --test --test-reporter=tap --test-name-pattern='^invite link' test/example.test.ts";
-  write(file, fenced(command));
+  write(
+    "packages/app/package.json",
+    JSON.stringify({ scripts: { lint: "exit 1" } }),
+  );
+  write(file, "`npm run lint`\n" + fenced(command));
   write(
     "packages/app/test/example.test.ts",
     `test('invite link works', () => {});`,
@@ -96,4 +102,41 @@ test("deleting or emptying a required guide is not a pass", (t) => {
   assert.ok(
     errors.some((error) => error.startsWith("packages/server/AGENTS.md:")),
   );
+});
+
+test("readiness retains evidence for a regression against the full local baseline", (t) => {
+  const { root, write } = fixture(t);
+  const manifest = {
+    engines: { node: "26.9.0" },
+    packageManager: "npm@11.19.1",
+    scripts: {
+      lint: "exit 1",
+      typecheck: "exit 1",
+      test: "exit 1",
+      build: "exit 1",
+    },
+  };
+  write("package.json", JSON.stringify(manifest));
+  const clean = readiness(root);
+  assert.equal(clean.score, 3);
+  assert.equal(clean.required, 3);
+  assert.deepEqual(readiness(root), clean);
+  write("AGENTS.md", "[broken](missing.md)");
+  const cli = spawnSync(
+    process.execPath,
+    [join(import.meta.dirname, "check-readiness.mjs")],
+    { cwd: root, encoding: "utf8" },
+  );
+  assert.equal(cli.status, 1, cli.stderr);
+  assert.match(cli.stderr, /regression: 2\/3/);
+  const failure = JSON.parse(cli.stdout);
+  assert.equal(failure.score, 2);
+  assert.match(failure.instructions.errors[0], /missing.md/);
+  delete manifest.scripts.typecheck;
+  manifest.packageManager = "npm@latest";
+  write("package.json", JSON.stringify(manifest));
+  const drift = readiness(root);
+  assert.equal(drift.score, 0);
+  assert.deepEqual(drift.missingScripts, ["typecheck"]);
+  assert.equal(drift.toolchain.packageManager, "npm@latest");
 });
