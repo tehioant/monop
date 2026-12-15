@@ -40,6 +40,8 @@ The hook also checks staged JavaScript and TypeScript in workspace `src/`, `test
 
 ## 2. Run focused checks
 
+Run `npm run test:focused` for a quick, service-free sample across all four workspaces. It does not replace the targeted checks below or the full CI suite. See [test timing and flakes](docs/flaky-tests.md), [agent readiness](docs/readiness.md) and [server recovery](docs/server-recovery.md).
+
 From the repository root:
 
 ```sh

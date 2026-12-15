@@ -56,10 +56,32 @@ const warningEvents = [
   "room_bot_fallback",
   "room_progress_paused",
   "socket_operation_failed",
+  "startup_failed",
+  "shutdown_timeout",
+  "shutdown_failed",
 ] as const;
 
 /** Only fixed event names cross the log boundary. Do not pass an error, identifier, or context object. */
 export function warn(event: (typeof warningEvents)[number]): void {
   if (warningEvents.includes(event))
     console.warn(JSON.stringify({ level: "warn", event }));
+}
+
+const lifecycleEvents = [
+  "server_listening",
+  "shutdown_started",
+  "shutdown_complete",
+  "socket_opened",
+  "socket_closed",
+  "room_created",
+  "room_started",
+  "room_finished",
+  "room_expired",
+  "room_restored",
+  "room_resumed",
+] as const;
+
+export function info(event: (typeof lifecycleEvents)[number]): void {
+  if (lifecycleEvents.includes(event))
+    console.info(JSON.stringify({ level: "info", event }));
 }

@@ -39,17 +39,17 @@ test('a game survives a server restart in mid-turn, is finished by its players, 
   const lobby = await bo.client.next('room');
   ada.client.send({ type: 'startGame' });
 
-  // Seat 0 plays its first turn; seat 1 starts its own, then acts once more: that last action is not saved.
+  // Seat 0 plays its first turn; seat 1 starts its own, then acts once more: shutdown also saves that last action.
   let players: Players = [ada.client, bo.client];
   let states = await nextStates(players);
   while (states[0].view.turn.player === 0) states = await act(players, states);
-  const turnStart = states;
   states = await act(players, states);
+  const beforeShutdown = states;
   assert.equal(states[0].view.turn.player, 1);
 
   await server.restart();
 
-  // Each player is back in their seat, whoever connects first, with the game as it was when the turn passed.
+  // Each player is back in their seat, whoever connects first, with the game as it was at shutdown.
   // Nobody is connected to a restored game: the first one back sees the other disconnected until they come.
   const boAgain = await hello({ token: bo.token });
   const alone = await boAgain.client.next('room');
@@ -61,7 +61,7 @@ test('a game survives a server restart in mid-turn, is finished by its players, 
   assert.deepEqual(await players[1].next('room'), lobby);
   states = [await players[0].next('state'), boState];
   const withoutClock = ({ deadline: _deadline, serverTime: _serverTime, ...state }: (typeof states)[number]) => state;
-  assert.deepEqual(states.map(withoutClock), turnStart.map(withoutClock));
+  assert.deepEqual(states.map(withoutClock), beforeShutdown.map(withoutClock));
 
   t.mock.timers.setTime(startedAt + 754_000);
   for (let step = 0; states[0].view.phase.kind !== 'over'; step++) {

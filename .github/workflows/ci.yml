@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -26,6 +29,8 @@ jobs:
       DATABASE_URL: postgres://atlas:atlas@127.0.0.1:5432/atlas
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: package.json
@@ -39,12 +44,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - name: Lint GitHub workflows
+        run: |
+          tool=$(mktemp -d "$RUNNER_TEMP/actionlint.XXXXXX")
+          curl --fail --silent --show-error --location --max-time 30 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            --output "$tool/actionlint.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $tool/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$tool/actionlint.tar.gz" -C "$tool" actionlint
+          "$tool/actionlint"
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: package.json
           cache: npm
       - run: npm run check:toolchain
       - run: npm ci --ignore-scripts
+      - name: Validate workspace instructions
+        run: node scripts/check-instructions.mjs
+      - name: Test readiness tools
+        run: node --test --test-reporter=tap scripts/check-instructions.test.mjs scripts/check-flakes.test.mjs scripts/test-focused.test.mjs
       - run: npm run lint
       - name: Check generated API reference
         run: node scripts/generate-api-reference.mjs --check

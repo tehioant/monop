@@ -18,6 +18,7 @@
     "format": "prettier --write",
     "lint": "oxlint packages/app packages/server packages/engine packages/bots && fallow --no-cache --format github-annotations --quiet --fail-on-issues --fail-on-parse-error --baseline .fallow-debt.json --health-baseline .fallow-health.json --baseline-mode identity",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:focused": "node scripts/test-focused.mjs",
     "test": "npm test --workspaces --if-present"
   },
   "devDependencies": {

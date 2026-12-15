@@ -17,6 +17,12 @@ node scripts/check-flakes.mjs /private/42-1-jobs.json /private/42-1-check.txt \
 
 To check the reporter itself: `node --test scripts/check-flakes.test.mjs` (synthetic fixtures only).
 
+## Spot performance regressions
+
+Pass the same command a batch of at least four saved attempts. `performance.comparedCases` is the number of cases compared for the newest test step by UTC start time. **Zero means no comparison**, not a clean performance result. The newest attempt must pass and have a unique start time. The baseline uses the three most recent earlier passes with the same verified Node/npm pair and exact workspace/title inventory, independent of reporter order. A tie across the baseline cutoff also prevents comparison. Unlike flake attribution, timing comparisons can span checkout SHAs.
+
+`performance.regressions` lists cases taking **at least twice** their baseline median **and at least 100 ms longer**. Each row gives the current attempt and milliseconds, the baseline attempt IDs and median milliseconds; use `attempts` to look up revisions. These are investigation signals only: runner contention and case changes can affect timings. Do not sum concurrent case durations as job time. No timing result changes exit status or justifies a retry, skip or timeout change.
+
 ## Visible quarantine
 
 No tests are quarantined. A suspicion is not permission to skip. Keep the failing check blocking and open a repair issue with the attempt IDs, revision, exact workspace/title, impact and a focused reproduction. Fix the cause first.

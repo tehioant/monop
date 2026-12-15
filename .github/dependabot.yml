@@ -3,6 +3,14 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    groups:
+      workspace-routine:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     cooldown:
@@ -10,6 +18,14 @@ updates:
     open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
+    groups:
+      actions-routine:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     cooldown:
