@@ -13,6 +13,35 @@ import { test } from "node:test";
 import { readiness } from "./check-readiness.mjs";
 import { checkInstructions } from "./check-instructions.mjs";
 
+test("documentation checks local paths and fragments, not examples", (t) => {
+  const { root, write } = fixture(t);
+  write(
+    "README.md",
+    "## 1. Setup!\n[doc](docs/a/b.md#hello-world) [lost](lost.md)",
+  );
+  write(
+    "docs/a/b.md",
+    [
+      "## Hello World",
+      "[setup](../../README.md#1-setup) [self](#hello-world)",
+      "[bad](#gone) `packages/app/src/missing.ts` `./absent.md` `../../package.json`",
+      "`[sample](not.md)` [off](https://example.org)",
+      "~~~",
+      "[example](missing.md)",
+      "~~~",
+      "```sh",
+      "echo sample",
+      "```",
+    ].join("\n"),
+  );
+  assert.deepEqual(checkInstructions(root).errors, [
+    "README.md:2: missing link: lost.md",
+    "docs/a/b.md:3: missing heading: #gone",
+    "docs/a/b.md:3: missing path: packages/app/src/missing.ts",
+    "docs/a/b.md:3: missing path: ./absent.md",
+  ]);
+});
+
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "instructions-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));

@@ -13,7 +13,7 @@ function inventory(root, dir = "", paths = new Map()) {
 }
 
 function hasHeading(text, fragment) {
-  const prose = text.replace(/^ *```[^]*?^ *```/gm, "");
+  const prose = text.replace(/^ *(```|~~~)[^]*?^ *\1/gm, "");
   for (const [, heading] of prose.matchAll(/^ {0,3}#{1,6}\s+(.+)$/gm)) {
     const slug = heading
       .trim()
@@ -67,7 +67,46 @@ export function checkInstructions(root) {
     if (!text.trim()) errors.push(`${guide}: empty guide`);
     checkLines(text, { guide, paths, local, read, errors });
   }
+  checkDocs(paths, read, errors);
   return { guides, errors };
+}
+
+function isCheckoutPath(path) {
+  if (["packages/app/dist/", "packages/app/.env.local"].includes(path))
+    return false;
+  return /^(packages|docs|scripts|tools|ops|\.github)\//.test(path);
+}
+
+function checkDocPaths(line, local, paths, fail) {
+  // Only unambiguous checkout paths, not endpoints, generated data or CLI examples.
+  for (const [, path] of line.matchAll(/`([\w./-]+)`/g)) {
+    if (/^\.\.?\//.test(path)) {
+      if (!paths.has(local(path))) fail(`missing path: ${path}`);
+    } else if (isCheckoutPath(path) && !paths.has(path.replace(/\/$/, ""))) {
+      fail(`missing path: ${path}`);
+    }
+  }
+}
+
+function checkDocs(paths, read, errors) {
+  for (const guide of [...paths.keys()].sort()) {
+    if (!paths.get(guide) || !/^(README\.md|docs\/.+\.md)$/.test(guide))
+      continue;
+    const local = (path) => join(dirname(guide), path).replace(/\/$/, "");
+    const context = { guide, paths, local, read, errors };
+    let fence;
+    for (const [i, line] of read(guide).split(/\r?\n/).entries()) {
+      if (fence) {
+        if (line.trim().startsWith(fence)) fence = undefined;
+        continue;
+      }
+      fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+      if (fence || line.startsWith("    ")) continue;
+      const fail = (message) => errors.push(`${guide}:${i + 1}: ${message}`);
+      checkLinks(line.replace(/`[^`]*`/g, ""), context, fail);
+      checkDocPaths(line, local, paths, fail);
+    }
+  }
 }
 
 function checkLines(text, context) {
