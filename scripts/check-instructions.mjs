@@ -99,17 +99,26 @@ function reference(label) {
 function proseLines(markdown) {
   const lines = [];
   let fence;
-  for (const [i, line] of markdown.split(/\r?\n/).entries()) {
+  const source = markdown.split(/\r?\n/);
+  for (const [i, line] of source.entries()) {
     if (fence) {
       if (line.trim().startsWith(fence)) fence = undefined;
       continue;
     }
     fence = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (!fence && !line.startsWith("    "))
-      lines.push({ i, line, text: line.replace(/`[^`]*`/g, "") });
+    if (fence || line.startsWith("    ")) continue;
+    let text = line.replace(/`[^`]*`/g, "");
+    // Keep diagnostics on the definition line even for indented destinations.
+    if (/^ {0,3}\[[^\]]+\]:\s*$/.test(line)) {
+      const next = source[i + 1]?.trim();
+      if (next && !/^(?:```|~~~|\[[^\]]+\]:)/.test(next)) text += ` ${next}`;
+    }
+    lines.push({ i, line, text });
   }
   return lines;
 }
+
+const definitionPattern = /^ {0,3}\[([^\]]+)\]:\s*(\S.*)$/;
 
 function checkDocs(paths, read, errors) {
   for (const guide of [...paths.keys()].sort()) {
@@ -120,7 +129,7 @@ function checkDocs(paths, read, errors) {
     const lines = proseLines(read(guide));
     const labels = new Set(
       lines.flatMap(({ text }) => {
-        const definition = text.match(/^ {0,3}\[([^\]]+)\]:/);
+        const definition = text.match(definitionPattern);
         return definition ? [reference(definition[1])] : [];
       }),
     );
@@ -171,12 +180,12 @@ function checkLines(text, context) {
 }
 
 function checkLinks(line, { guide, paths, local, read }, fail) {
-  const definition = line.match(/^ {0,3}\[[^\]]+\]:\s*(.+)$/);
+  const definition = line.match(definitionPattern);
   const targets = Array.from(
     line.matchAll(/\]\(([^)]*)\)/g),
     (match) => match[1],
   );
-  if (definition) targets.push(definition[1]);
+  if (definition) targets.push(definition[2]);
   for (const raw of targets) {
     const link = raw
       .trim()

@@ -189,3 +189,26 @@ test("reference links, titles and repeated headings use local Markdown targets",
     "docs/page.md:7: missing heading: #title-2",
   ]);
 });
+test("a reference destination on the next line is checked at its definition", (t) => {
+  const { root, write } = fixture(t);
+  write(
+    "docs/page.md",
+    [
+      "[guide][ref] [setup][ok] [empty][blank]",
+      "[ref]:",
+      "    missing.md",
+      "[ok]:",
+      '  ../README.md#1-setup "Setup"',
+      "[blank]:",
+      "",
+      "```",
+      "[example]:",
+      "  fake.md",
+      "```",
+    ].join("\n"),
+  );
+  assert.deepEqual(checkInstructions(root).errors, [
+    "docs/page.md:1: missing reference: blank",
+    "docs/page.md:2: missing link: missing.md",
+  ]);
+});
