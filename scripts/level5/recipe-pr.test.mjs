@@ -34,6 +34,7 @@ function github(overrides = {}) {
     [`contents/README.md?ref=${main}`]: file(stale),
     [`contents/.github/workflows/ci.yml?ref=${main}`]: file(workflow),
     [pulls]: [],
+    [`git/matching-refs/heads/${branch}`]: [],
     [`git/trees/${tree}`]: { tree: [{ path: "README.md", mode: "100644", type: "blob" }] },
     [`git/commits/${head}`]: { tree: { sha: tree } },
     "git/trees": { sha: tree }, "git/commits": { sha: commit },
@@ -90,7 +91,7 @@ test("refuses unapproved identities, source drift and ambiguous ownership before
 function existing(text, files = [{ filename: "README.md", status: "modified" }]) {
   return github({
     [pulls]: [pr],
-    [`compare/${main}...${head}`]: { files },
+    [`compare/${main}...${head}`]: { files, merge_base_commit: {sha: main} },
     [`contents/README.md?ref=${head}`]: file(text),
     [`git/refs/heads/${branch}`]: { object: { sha: commit } },
   });
@@ -145,4 +146,39 @@ test("an unexpected ref receipt stops before opening a PR", async () => {
   const { api, writes } = github({ "git/refs": { object: { sha: head } } });
   await assert.rejects(maintain(env, workflow, stale, api), /ref/);
   assert.equal(writes.at(-1).path, "git/refs");
+});
+test("updates a recipe-only PR without dropping unrelated newer main prose", async()=>{
+ const fork = "e".repeat(40);
+ const old = stale.replace("before", "older intro");
+ const {api,writes}=github({[pulls]:[pr],
+  [`compare/${main}...${head}`]:{files:[{filename:"README.md",status:"modified"}], merge_base_commit:{sha:fork}},
+  [`contents/README.md?ref=${fork}`]:file(old),
+  [`contents/README.md?ref=${head}`]:file(old.replace("old\n", "previous recipe\n")),
+  [`git/refs/heads/${branch}`]:{object:{sha:commit}},
+ });
+ assert.equal(await maintain(env,workflow,stale,api),"updated #7");
+ assert.equal(writes[0].body.tree[0].content,current);
+});
+test("resume a verified orphan by opening only its missing PR; refuse other owners, closed PRs and unexpected content", async()=>{
+ const author={login:bot};
+ const prior={author,committer:author,parents:[{sha:main}],files:[{filename:'README.md',status:'modified'}],commit:{tree:{sha:tree}}};
+ const history=`pulls?state=closed&head=tehioant:${branch}&per_page=100`;
+ const input={
+  [`git/matching-refs/heads/${branch}`]:[{ref:`refs/heads/${branch}`,object:{sha:commit}}],
+  [`commits/${commit}`]:prior,[history]:[],[`contents/README.md?ref=${commit}`]:file(current),
+ };
+ const {api,writes}=github(input);
+ assert.equal(await maintain(env,workflow,stale,api),"created #7");
+ assert.deepEqual(writes.map(x=>x.path),['pulls']);
+ for(const delta of [
+  {[`commits/${commit}`]:{...prior,author:{login:'stranger'}}},
+  {[history]:[{head:{sha:head}},{head:{sha:commit}}]},
+  {[history]:Array(100).fill(pr)},
+  {[`contents/README.md?ref=${commit}`]:file(current+'other')},
+  {[`commits/${commit}`]:{...prior,files:[]}},
+ ]){
+  const attempt=github({...input,...delta});
+  await assert.rejects(maintain(env,workflow,stale,attempt.api),/orphan/);
+  assert.deepEqual(attempt.writes,[]);
+ }
 });

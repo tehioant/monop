@@ -21,7 +21,8 @@ approval. Activation requires a separate reviewed workflow change.
 
 The job builds a README-only tree from the scheduled main SHA, not a local diff.
 It never force pushes. If publication fails, inspect the branch and PR before
-retrying; an orphan branch blocks creation. Arrange deletion of the bot branch
+retrying. Only an exact, previously unsubmitted bot correction from current
+main can resume without a new branch. Otherwise stop for inspection. Arrange deletion of the bot branch
 after merge. If checks do not start, disable the approval variable and report
 the blocker; do not bypass CI. Record the first natural run link (also in the
 commit), PR, exact-head check and lint results and human review on #74. No

@@ -64,6 +64,28 @@ function github(token, request) {
   };
 }
 
+function onlyReadme(files) {
+  return files.length === 1 && files[0].filename === "README.md" && files[0].status === "modified";
+}
+
+// Recover only a failed first publication on the dedicated, bot-only branch.
+async function orphan(api, bot, base, next) {
+  const refs = await api(`git/matching-refs/heads/${branch}`);
+  const ref = refs.find(entry => entry.ref === `refs/heads/${branch}`);
+  if (!ref) return null;
+  const sha = ref.object.sha;
+  if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid orphan ref");
+  const prior = await api(`commits/${sha}`);
+  const closed = await api(`pulls?state=closed&head=tehioant:${branch}&per_page=100`);
+  if (closed.length >= 100 || closed.some(pr => pr.head.sha === sha) || prior.author?.login !== bot ||
+      prior.committer?.login !== bot || prior.parents.length !== 1 || prior.parents[0].sha !== base ||
+      !onlyReadme(prior.files) || await source(api, "README.md", sha) !== next) {
+    throw new Error("Unverified orphan: inspect the maintenance branch manually");
+  }
+  await checkMode(api, prior.commit.tree.sha);
+  return sha;
+}
+
 export async function maintain(env, workflow, readme, api, request = fetch) {
   api ??= github(env.RECIPE_TOKEN, request);
   const next = corrected(workflow, readme);
@@ -74,18 +96,24 @@ export async function maintain(env, workflow, readme, api, request = fetch) {
   const [pr] = prs;
   if (pr) {
     verifyOwner(pr, env.RECIPE_BOT);
-    const { files } = await api(`compare/${base.sha}...${pr.head.sha}`);
-    if (files.length !== 1 || files[0].filename !== "README.md" || files[0].status !== "modified") {
+    const { files, merge_base_commit: fork } = await api(`compare/${base.sha}...${pr.head.sha}`);
+    if (!onlyReadme(files)) {
       throw new Error("PR files outside recipe scope");
     }
     const prior = await api(`git/commits/${pr.head.sha}`);
     await checkMode(api, prior.tree.sha);
     const previous = await source(api, "README.md", pr.head.sha);
-    if (corrected(workflow, previous) !== next) throw new Error("README outside recipe scope");
+    if (!/^[a-f0-9]{40}$/.test(fork?.sha)) throw new Error("Missing merge base");
+    const priorBase = await source(api, "README.md", fork.sha);
+    if (corrected(workflow, previous) !== corrected(workflow, priorBase)) throw new Error("README outside recipe scope");
     if (previous === next) return `unchanged #${pr.number}`;
   }
   const title = "docs: refresh the README lint recipe";
   const run = `https://github.com/${repo}/actions/runs/${env.GITHUB_RUN_ID}`;
+  if (!pr) {
+    const pending = await orphan(api, env.RECIPE_BOT, base.sha, next);
+    if (pending) return confirmPull(api, env.RECIPE_BOT, null, pending, title, run);
+  }
   const tree = await api("git/trees", "POST", {
     base_tree: base.commit.tree.sha,
     tree: [{ path: "README.md", mode: "100644", type: "blob", content: next }],
