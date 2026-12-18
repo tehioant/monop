@@ -64,7 +64,7 @@ jobs:
       - name: Validate workspace instructions
         run: node scripts/check-instructions.mjs
       - name: Test readiness tools
-        run: node --test --test-reporter=tap scripts/check-instructions.test.mjs scripts/check-flakes.test.mjs scripts/test-focused.test.mjs
+        run: node --test --test-reporter=tap scripts/check-instructions.test.mjs scripts/check-flakes.test.mjs scripts/test-focused.test.mjs scripts/level5/*.test.mjs
       - run: npm run lint
       - name: Check generated API reference
         run: node scripts/generate-api-reference.mjs --check

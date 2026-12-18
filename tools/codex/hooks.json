@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CODEX_HOME/codex-stop.mjs\"",
+            "timeout": 90
+          }
+        ]
+      }
+    ]
+  }
+}

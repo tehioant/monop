@@ -72,3 +72,55 @@ print("preset: worktree read/write allowed; sibling write and IPv4 socket denied
 ```
 
 Require exit 0 and both result lines. The empty-config run distinguishes actual preset loading from defaults. In 0.114.0 the Linux diagnostic selects its workspace-write sandbox via `--full-auto`, not the TOML `sandbox_mode`; it does consume the TOML child environment policy. Keep the fixture outside `/tmp` and leave `TMPDIR` out of the Codex invocation because the diagnostic can permit those temp paths. This verifies the listed child-shell operations on the current runner, not session approval or web-search behavior, general host reads, or live credential isolation. No login, model request, connection, or profile change is needed.
+
+## Optional native Stop check (separate from the sandbox probe)
+
+Target: local Linux Codex CLI **0.179.0** only, with Node **26.9.0** and Git.
+See OpenAI's [Stop contract](https://developers.openai.com/codex/hooks/#stop)
+and the [0.179.0 handler](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/hooks/src/events/stop.rs).
+This is source and protocol evidence, not a live session test. The installed
+0.114.0 lists `codex_hooks` under development; do not enable that flag or
+infer hook support from the sandbox probe. No cloud or subagent guarantee.
+
+**Manual activation only, after human review:**
+
+1. Verify `codex --version` reports `codex-cli 0.179.0`. Use an isolated,
+   disposable runner and checkout at the reviewed commit. Enforce offline
+   execution for hook commands independently of Codex's child sandbox. Keep
+   credentials, services, Git filters, external helpers and other hooks out.
+   Protect Git metadata, the launcher and the reviewed check runners against
+   modification. Hook definition trust does not pin the scripts they execute.
+2. From that revision copy [the binding](../tools/codex/hooks.json) and
+   [the handler](../scripts/codex-stop.mjs) as `hooks.json` and `codex-stop.mjs`
+   into a fresh private `CODEX_HOME` outside the writable tree. Never use your
+   default home. Export that absolute `CODEX_HOME` and `MONOP_ROOT` (the
+   checkout's physical root) to the hook process; use a clean trusted PATH
+   with the pinned Node. Start only at that root. Do not mix this setup with
+   the 0.114.0 probe or assume its sandbox settings apply.
+3. Review the project before granting trust. Inspect `/hooks`, verify the
+   exact synchronous Stop command and source, and trust only that definition.
+   New or changed untrusted hooks are skipped. If the launcher strips required
+   variables, cannot isolate hook execution or cannot confirm the binding,
+   stop; there is no gate. To disable, end the session and retire that home.
+
+The handler reads NUL-delimited Git status, including staged, unstaged and
+non-ignored untracked paths. It checks working files, not a staged snapshot,
+ignored files or already committed edits. Use a single writer and do not commit
+during the session. A clean checkout needs no check. Markdown selects the
+[instruction validator](../scripts/check-instructions.mjs); JS/TS package
+changes select the existing [service-free cases](../scripts/test-focused.mjs).
+These cases sample the workspaces, not every changed operation. Unmapped paths
+(including edits to runners), conflicts and unreadable status refuse completion
+before executing checks. No package scripts, installs, database or full suite.
+This does not replace the contributor's lint, typecheck or targeted evidence.
+
+The command reads one JSON event and exits zero with JSON on stdout. Success
+returns `{}`. Missing or failing checks return `{"decision":"block","reason":"..."}`.
+Codex uses the reason as a new prompt, so no filenames or raw child output
+are interpolated. This interrupts normal completion, **not** a hard veto:
+when `stop_hook_active` is true the hook rechecks once and on failure sends
+`continue: false` with a visible warning and stop reason for human intervention,
+not another prompt. Invalid events also halt with a warning. A skipped hook,
+launcher failure or host timeout is not evidence that checks passed. Do not
+use this as a merge gate. Exercise the protocol without Codex using
+`node --test scripts/level5/codex-stop.test.mjs`.
