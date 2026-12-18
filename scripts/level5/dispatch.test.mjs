@@ -55,11 +55,33 @@ test("receiver fetches current GitHub state and refuses substituted event IDs", 
     claim: () => false,
     start: assert.fail,
   };
-  receive("42", now, io);
+  receive("42", () => now, io);
   assert.deepEqual(calls, [
     "repos/tehioant/monop/issues/comments/42",
     "repos/tehioant/monop/issues/12",
   ]);
-  assert.throws(() => receive("41", now, io));
-  assert.throws(() => receive("../x", now, io));
+  assert.throws(() => receive("41", () => now, io));
+  assert.throws(() => receive("../x", () => now, io));
+});
+test("a command expiring during GitHub reads cannot reserve or start", () => {
+  let time = now;
+  let reads = 0;
+  receive(
+    "42",
+    () => {
+      assert.equal(reads, 2);
+      return time;
+    },
+    {
+      read: (path) => {
+        reads++;
+        if (path.endsWith("42")) return comment;
+        time = Date.parse(comment.created_at) + 300000;
+        return issue;
+      },
+      claim: assert.fail,
+      start: assert.fail,
+    },
+  );
+  dispatch(comment, issue, time, { claim: assert.fail, start: assert.fail });
 });

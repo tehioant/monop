@@ -14,7 +14,7 @@ export function receive(id, now, io) {
     )?.[1];
   if (!number) return;
   const issue = io.read(`repos/${repo}/issues/${number}`);
-  dispatch(comment, issue, now, io);
+  dispatch(comment, issue, now(), io);
 }
 
 export function dispatch(comment, issue, now, { claim, start }) {
@@ -32,7 +32,7 @@ export function dispatch(comment, issue, now, { claim, start }) {
     comment.body !== "/monop review" ||
     comment.minimized ||
     comment.created_at !== comment.updated_at ||
-    !(age >= 0 && age <= 300000) ||
+    !(age >= 0 && age < 300000) ||
     issue.pull_request ||
     issue.state !== "open" ||
     !issue.labels?.some((l) => l.name === "ready-for-agent")
@@ -47,7 +47,7 @@ if (import.meta.main) {
     process.env;
   if (!runner || !isAbsolute(runner) || !state)
     throw Error("No approved review runner configured");
-  receive(process.argv[2], Date.now(), {
+  receive(process.argv[2], Date.now, {
     read: (path) =>
       JSON.parse(
         execFileSync("gh", ["api", "--hostname", "github.com", path], {
