@@ -89,7 +89,7 @@ test('read-only collection paginates, reconciles commit counts and checks main a
     ['pulls?state=closed&base=main&per_page=100&page=1', Array(100).fill(pr(2, { state: 'open' }))],
     ['pulls?state=closed&base=main&per_page=100&page=2', [pr(1)]],
     ['pulls/1', { commits: 1 }],
-    ['pulls/1/commits?per_page=100&page=1', [{ commit: { message: 'Assisted-by: Codex' } }]],
+    ['pulls/1/commits?per_page=100&page=1', [{ commit: { message: 'Add tests\n\nAssisted-by: Codex' } }]],
     ['pulls/1/reviews?per_page=100&page=1', []],
   ]);
   let reads = 0;
@@ -116,4 +116,10 @@ test('a tool name without a positive contribution is not evidence', () => {
     assert.equal(attribution(`Agent assistance: ${value}`, []), 'ambiguous');
   }
   assert.equal(attribution('Agent assistance: Codex: wrote the tests', []), 'field');
+});
+test('only a terminal trailer block counts, not a quoted example in prose', () => {
+  const classify = message => attribution('', [{commit:{message}}]);
+  assert.equal(classify('Guide\n\nExample:\nAssisted-by: Codex\nMore prose'), 'missing');
+  assert.equal(classify('Assisted-by: Codex'), 'missing');
+  assert.equal(classify('Change\n\nAssisted-by: Codex\nSigned-off-by: Reviewer'), 'trailer');
 });

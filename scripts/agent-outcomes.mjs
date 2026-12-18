@@ -24,11 +24,16 @@ export function attribution(body, commits) {
   const lines = visibleLines(body);
   const fields = lines.flatMap(line => line.match(/^Agent assistance:\s*(.+)$/i)?.[1]?.trim() || []);
   const legacy = lines.some(contribution);
-  const trailer = commits.some(({ commit }) => commit.message.trim().split(/\r?\n\r?\n/).at(-1)
-    .split(/\r?\n/).some(line => {
+  const trailer = commits.some(({ commit }) => {
+    const blocks = commit.message.trim().split(/\r?\n\r?\n/);
+    if (blocks.length < 2) return false;
+    const trailers = blocks.at(-1).split(/\r?\n/);
+    if (!trailers.every(line => /^[\w-]+:\s*\S/.test(line))) return false;
+    return trailers.some(line => {
       const value = line.match(/^(?:Co-authored-by|Assisted-by|Generated-by):\s*(.+)$/i)?.[1];
       return value && tool.test(value);
-    }));
+    });
+  });
   if (fields.length > 1) return 'ambiguous';
   if (/^none\.?$/i.test(fields[0])) return legacy || trailer ? 'ambiguous' : 'none';
   if (fields.length) return contribution(fields[0]) ? 'field' : 'ambiguous';
