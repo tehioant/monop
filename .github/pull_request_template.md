@@ -10,4 +10,6 @@
 
 <!-- Name relevant checks you didn't run and explain why. Write "None" if all relevant checks ran. -->
 
-<!-- If an agent materially assisted, name the tool, its contribution, and what you checked. -->
+Agent assistance:
+
+<!-- Complete the line above with the tool, its material contribution and actual human checks (say if pending), or write “none” for no material assistance. Do not include prompts or logs. -->
