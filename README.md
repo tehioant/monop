@@ -87,13 +87,23 @@ npm run format -- packages/app/src/account/config.ts
 
 ### Reproduce a CI job locally
 
-Use the [focused checks above](#2-run-focused-checks) for routine changes. To reproduce the service-free `lint` job, which also builds the mobile bundles, run these from the root of a clean checkout:
+Use the [focused checks above](#2-run-focused-checks) for routine changes. To reproduce the service-free `lint` job, which also builds the mobile bundles, use a clean Linux x86-64 checkout with `curl`, `sha256sum` and `tar`. From the root, `node scripts/lint-recipe.mjs` refreshes just the block below from CI without running it.
 
+<!-- lint-recipe:start -->
 ```sh
 (
   set -e
+  tool=$(mktemp -d "${TMPDIR:-/tmp}/actionlint.XXXXXX")
+  curl --fail --silent --show-error --location --max-time 30 \
+    https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+    --output "$tool/actionlint.tar.gz"
+  echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $tool/actionlint.tar.gz" | sha256sum --check
+  tar -xzf "$tool/actionlint.tar.gz" -C "$tool" actionlint
+  "$tool/actionlint"
   npm run check:toolchain
   npm ci --ignore-scripts
+  node scripts/check-instructions.mjs
+  node --test --test-reporter=tap scripts/check-instructions.test.mjs scripts/check-flakes.test.mjs scripts/test-focused.test.mjs scripts/level5/*.test.mjs
   npm run lint
   node scripts/generate-api-reference.mjs --check
   coverage_dir=$(mktemp -d "${TMPDIR:-/tmp}/monop-coverage.XXXXXX")
@@ -101,6 +111,7 @@ Use the [focused checks above](#2-run-focused-checks) for routine changes. To re
   npm run build
 )
 ```
+<!-- lint-recipe:end -->
 
 The `check` job is separate. Only reproduce it with explicit approval for the full suite. Export `DATABASE_URL` for a disposable PostgreSQL 18 instance listening on loopback; see the [local database setup](#4-optional-run-an-online-room-locally). The test user must be able to create and drop test databases. Do not use shared or production databases. Unlike the service-free job, `npm ci` here enables install scripts.
 
