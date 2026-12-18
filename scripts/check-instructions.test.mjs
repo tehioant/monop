@@ -169,3 +169,23 @@ test("readiness retains evidence for a regression against the full local baselin
   assert.deepEqual(drift.missingScripts, ["typecheck"]);
   assert.equal(drift.toolchain.packageManager, "npm@latest");
 });
+test("reference links, titles and repeated headings use local Markdown targets", (t) => {
+  const { root, write } = fixture(t);
+  write(
+    "docs/page.md",
+    [
+      "# Title",
+      "# Title",
+      '[ok](#title-1 "example")',
+      "[source][ref] [bad][lost] [missing][undefined]",
+      '[ref]: ../README.md#1-setup "setup"',
+      "[lost]: gone.md",
+      "[bad](#title-2)",
+    ].join("\n"),
+  );
+  assert.deepEqual(checkInstructions(root).errors, [
+    "docs/page.md:4: missing reference: undefined",
+    "docs/page.md:6: missing link: gone.md",
+    "docs/page.md:7: missing heading: #title-2",
+  ]);
+});
