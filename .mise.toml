@@ -1,0 +1,8 @@
+[tools]
+lefthook = "2.3.3"
+shellcheck = "0.11.0"
+"aqua:betterleaks/betterleaks" = "1.10.1"
+
+[tasks.bootstrap]
+description = "Validate tools and install missing Git hooks in a primary clone"
+run = "sh .githooks/bootstrap.sh"

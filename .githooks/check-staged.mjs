@@ -1,8 +1,15 @@
 import { isUtf8 } from "node:buffer";
 import { execFileSync, spawnSync } from "node:child_process";
-import { closeSync, mkdtempSync, openSync, rmSync } from "node:fs";
+import {
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 // A rename is a deletion and an addition here, leaving one path per raw record.
 const raw = execFileSync(
@@ -28,21 +35,28 @@ for (let i = 0; i + 1 < fields.length; i += 2) {
   const [, mode, , oid] = fields[i].split(" ");
   const path = fields[i + 1];
 
-  const extension = /\.(?:[cm]?[jt]s|[jt]sx)$/.exec(path)?.[0];
-  if (
-    (mode === "100644" || mode === "100755") &&
-    source.test(path) &&
-    extension
-  ) {
-    files.push({ oid, path, name: `${files.length + 1}${extension}` });
+  if (mode !== "100644" && mode !== "100755") continue;
+  if (path.endsWith(".sh")) {
+    console.log("ShellCheck:", JSON.stringify(path));
+    const result = spawnSync("shellcheck", ["--norc", "-"], {
+      input: execFileSync("git", ["cat-file", "blob", oid]),
+      stdio: ["pipe", "inherit", "inherit"],
+    });
+    if (result.error) throw result.error;
+    if (result.status !== 0) process.exitCode = 1;
+  } else if (source.test(path) && /\.(?:[cm]?[jt]s|[jt]sx)$/.test(path)) {
+    const bytes = Buffer.from(path, "latin1");
+    if (!isUtf8(bytes)) throw new Error("Expected a UTF-8 source path");
+    files.push({ oid, name: bytes.toString() });
   }
 }
 
 if (files.length) {
   const snapshot = mkdtempSync(join(tmpdir(), "monop-staged-"));
   try {
-    // Safe numbered paths preserve language extensions without interpreting Git paths.
+    // Preserve logical paths so workspace and file-specific lint rules apply.
     for (const { oid, name } of files) {
+      mkdirSync(dirname(join(snapshot, name)), { recursive: true });
       const output = openSync(join(snapshot, name), "wx");
       try {
         execFileSync("git", ["cat-file", "blob", oid], {
@@ -52,7 +66,8 @@ if (files.length) {
         closeSync(output);
       }
     }
-
+    const config = join(snapshot, ".oxlintrc.json");
+    writeFileSync(config, execFileSync("git", ["show", ":.oxlintrc.json"]));
     const check = (tool, args) => {
       const result = spawnSync(resolve("node_modules/.bin", tool), args, {
         cwd: snapshot,
@@ -61,21 +76,14 @@ if (files.length) {
       if (result.error) throw result.error;
       return result.status === 0;
     };
-    const linted = check("oxlint", [
-      "--config",
-      resolve(".oxlintrc.json"),
-      ".",
+    const linted = check("oxlint", ["--config", config, "."]);
+    const formatted = check("prettier", [
+      "--no-config",
+      "--no-editorconfig",
+      "--check",
+      "packages",
     ]);
-    const formatted = check("prettier", ["--check", "."]);
     if (!linted || !formatted) {
-      console.error("Staged source paths:");
-      for (const { name, path } of files) {
-        const bytes = Buffer.from(path, "latin1");
-        const label = isUtf8(bytes)
-          ? JSON.stringify(bytes.toString())
-          : `hex:${bytes.toString("hex")}`;
-        console.error(`  ${name}: ${label}`);
-      }
       if (!formatted)
         console.error(
           "Prettier: run npm run format -- <file>, then re-stage the intended changes.",
