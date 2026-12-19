@@ -2,6 +2,11 @@
 
 <!-- Describe the change and why it matters. Link the related issue if there is one. -->
 
+<!-- Keep unrelated changes separate. For authority, protocol, account, privacy,
+telemetry, dependency, build, CI or permission changes, state the risk and rollback.
+Record independent human review or explain why solo review is appropriate.
+See docs/contributing.md. -->
+
 ## How was it verified?
 
 <!-- List the exact commands or checks you ran and their results. Link CI evidence if relevant. -->

@@ -13,7 +13,8 @@ import {
   type GameState,
 } from '@atlas/engine';
 import postgres from 'postgres';
-import { LOCAL_DATABASE_URL, type Sql } from '../src/db.ts';
+import { testDatabaseUrl } from './database-url.ts';
+import type { Sql } from '../src/db.ts';
 import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage, type Versioned } from '../src/protocol.ts';
 import { startServer, type ServerOptions } from '../src/server.ts';
 
@@ -50,21 +51,19 @@ export interface TestServer {
 }
 
 /**
- * Starts the server in-process on a free port, against a database created for the occasion in the Postgres
- * server of DATABASE_URL (by default the local development container) and dropped by `close`.
+ * Starts the server in-process on a free port. Creates a database on the disposable
+ * loopback server specified by DATABASE_URL and drops it on `close`.
  * Call once per test file.
  */
 export async function startTestServer(options: Pick<ServerOptions, 'newGame' | 'bot' | 'timing'> = {}): Promise<TestServer> {
-  const adminUrl = process.env.DATABASE_URL ?? LOCAL_DATABASE_URL;
+  const adminUrl = testDatabaseUrl(process.env.DATABASE_URL);
   const admin = postgres(adminUrl, { max: 1, connect_timeout: 5, onnotice: () => {} });
   const name = `atlas_test_${randomBytes(6).toString('hex')}`;
   try {
     await admin.unsafe(`create database ${name}`);
-  } catch (error) {
+  } catch {
     await admin.end();
-    throw new Error(`Cannot create a test database in the Postgres server of ${adminUrl}; is it running?`, {
-      cause: error,
-    });
+    throw new Error('Cannot create a test database. Check the disposable server and database creation privileges.');
   }
   const databaseUrl = new URL(adminUrl);
   databaseUrl.pathname = `/${name}`;

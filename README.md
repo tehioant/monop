@@ -113,7 +113,7 @@ Use the [focused checks above](#2-run-focused-checks) for routine changes. To re
 ```
 <!-- lint-recipe:end -->
 
-The `check` job is separate. Only reproduce it with explicit approval for the full suite. Export `DATABASE_URL` for a disposable PostgreSQL 18 instance listening on loopback; see the [local database setup](#4-optional-run-an-online-room-locally). The test user must be able to create and drop test databases. Do not use shared or production databases. Unlike the service-free job, `npm ci` here enables install scripts.
+The `check` job is separate. Only reproduce it with explicit approval for the full suite. Export `DATABASE_URL` for a disposable PostgreSQL 18 instance on `127.0.0.1`; see the [local database setup](#4-optional-run-an-online-room-locally). The test helper requires a PostgreSQL URL with explicit user, password, port and database, without query options or fragments. It no longer falls back to the development database. A loopback address can still be a tunnel; verify the [development boundary](docs/account.md#development-isolation) first. The test user must be able to create and drop test databases. Do not use shared or production databases. Unlike the service-free job, `npm ci` here enables install scripts.
 
 ```sh
 (
