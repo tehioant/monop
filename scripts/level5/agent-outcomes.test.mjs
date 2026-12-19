@@ -4,8 +4,11 @@ import test from 'node:test';
 import { attribution, collect, sample, summarize } from '../agent-outcomes.mjs';
 
 test('PR template has one visible empty field and guide shows both choices', () => {
-  const visible = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  const visible = (path) => {
+    const markdown = readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+    // Check prose separately: removing comments can join fragments into a new field.
+    return markdown.split(/<!--[\s\S]*?(?:-->|$)/).join('\n');
+  };
   const template = visible('.github/pull_request_template.md');
   assert.deepEqual(template.match(/^Agent assistance:.*$/gm), ['Agent assistance:']);
   assert.match(template, /How was it verified\?/);
