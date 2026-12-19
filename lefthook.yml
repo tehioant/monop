@@ -1,0 +1,24 @@
+lefthook: MISE_OFFLINE=1 MISE_EXEC_AUTO_INSTALL=0 mise exec -- lefthook
+no_auto_install: true
+
+pre-commit:
+  commands:
+    betterleaks:
+      priority: 1
+      run: mise exec -- sh .githooks/scan-staged.sh
+      fail_text: Remove credentials from staged files or check scanner setup.
+    staged-quality:
+      priority: 2
+      run: mise exec -- node .githooks/check-staged.mjs
+      skip: [merge, rebase]
+    no-merge-commit-after-conflict:
+      only: [merge]
+      run: exit 1
+      fail_text: Resolve the change on a rebased branch instead of committing a merge.
+
+commit-msg:
+  commands:
+    conventional-commit:
+      run: >-
+        head -n 1 "{1}" | LC_ALL=C grep -Eq '^(build|ci|chore|docs|feat|fix|ops|perf|refactor|revert|style|test)!?: [a-z].*'
+      fail_text: 'Use an unscoped Conventional Commit title, e.g. fix: preserve pending payments'

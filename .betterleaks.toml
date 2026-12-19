@@ -1,0 +1,4 @@
+title = "Monop secret detection"
+
+[extend]
+useDefault = true

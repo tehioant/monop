@@ -1,37 +1,4 @@
 #!/bin/sh
-set -eu
-
-if [ "$(gitleaks version 2>/dev/null)" != 8.30.1 ]; then
-  printf '%s\n' 'Install Gitleaks 8.30.1 from the official release and put it on PATH.' >&2
-  exit 1
-fi
-if ! command -v node >/dev/null || [ ! -x node_modules/.bin/oxlint ] || [ ! -x node_modules/.bin/prettier ]; then
-  printf '%s\n' 'Set up the pinned Node/npm toolchain and run npm ci --ignore-scripts at the repo root.' >&2
-  exit 1
-fi
-if [ "${1:-}" = --check-tools ]; then
-  exit 0
-fi
-
-if [ -e .gitleaksignore ] || [ -L .gitleaksignore ]; then
-  printf '%s\n' 'Cannot scan: the Monop hook does not allow a local .gitleaksignore.' >&2
-  exit 1
-fi
-# The built-in Gitleaks staged command cannot disable Git text conversion.
-# GIT_CONFIG overrides `git config` only, not the scanner's `git diff`.
-unset GIT_CONFIG
-if git config --get-regexp '^diff\..*\.textconv$' >/dev/null; then
-  printf '%s\n' 'Cannot scan: the Monop hook needs raw diffs, but Git textconv is configured.' >&2
-  exit 1
-else
-  status=$?
-  [ "$status" -eq 1 ] || exit "$status"
-fi
-
-(
-  unset GITLEAKS_CONFIG
-  export GITLEAKS_CONFIG_TOML='[extend]
-useDefault = true'
-  gitleaks git --staged --pre-commit --redact=100 --no-banner --ignore-gitleaks-allow
-)
-exec node .githooks/check-staged.mjs
+# Older installations still point core.hooksPath here. Do not silently drop their checks.
+echo 'Migrate the old Monop hooks using README.md, then retry the commit.' >&2
+exit 1

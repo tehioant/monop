@@ -26,17 +26,23 @@ Install from the repository root so npm uses the shared lockfile and links the w
 
 ### Opt in to the local pre-commit hook
 
-After the npm setup, download [Gitleaks 8.30.1](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1), verify the release archive against its published checksum, and put `gitleaks` on the `PATH` used by Git. Then run from the repository root:
+After npm setup, review [the pins](.mise.toml) and [hook commands](lefthook.yml). Put [mise](https://mise.jdx.dev/) on Git’s PATH, including GUI clients. In a trusted primary clone:
 
 ```sh
-sh .githooks/install
+mise trust
+mise install
+mise run bootstrap
 ```
 
-The installer is safe to repeat. It refuses to replace an inherited or unrelated `core.hooksPath` or an executable hook in the default hooks directory. It sets repository-local `core.hooksPath`, which is shared by linked worktrees: only opt in when those checkouts can also use the versioned hook and toolchain. To undo this installer’s local setting, if `git config --local --get core.hooksPath` still reports `.githooks`, run `git config --local --unset core.hooksPath`. This does not change any inherited settings.
+Bootstrap installs only missing `pre-commit` and `commit-msg` launchers. It leaves existing hooks, redirected hook paths and linked worktrees alone. Check skip messages. Installed launchers are shared across worktrees; use a separate clone if other branches lack this setup. To check tools without installing hooks, run `mise exec -- sh .githooks/bootstrap.sh --check`.
 
-The hook scans the staged Git diff for secrets, including non-source files, and redacts any findings. It uses Gitleaks' built-in rules without local overrides or inline exceptions. It blocks the commit if `.gitleaksignore` is present or if a Git text converter is configured, so scanning never depends on either. This local check does not replace GitHub push protection.
+Migrating from Gitleaks? If `git config --show-scope --get core.hooksPath` reports **local** `.githooks` and you own that setting, check shared worktrees first. Run `git config --local --unset core.hooksPath`, then bootstrap. Do not remove inherited or custom settings. The legacy path blocks commits until migrated.
 
-The hook also checks staged JavaScript and TypeScript in workspace `src/`, `test/`, and `scripts/` directories with Oxlint and Prettier; docs and generated assets are not formatted. It checks staged content, not your working copies, and does not edit or stage anything. To fix formatting, run `npm run format -- <file>`, inspect what you intend to commit, and re-stage those changes (use `git add -p` for partial staging).
+- Betterleaks scans the staged diff with [built-in rules](.betterleaks.toml), redaction and no inline exceptions. Local ignore files and Git text converters block scanning. This is not a history scan or a replacement for GitHub push protection.
+- ShellCheck checks staged `.sh` files. Oxlint and Prettier check staged workspace JavaScript and TypeScript under `src`, `test` and `scripts`. No files are rewritten. Fix formatting with `npm run format -- <file>` and re-stage only intended changes. These quality checks skip merges and rebases; the scanner does not. Rebase instead of committing a conflicted merge.
+- Use unscoped Conventional Commit titles with a lowercase description (`fix: preserve pending payments`, `feat!: change the protocol`). Hooks run offline. After pin changes, review and install new versions before committing.
+
+[Renovate](docs/dependency-security.md) proposes updates on GitHub, not during commits.
 
 ## 2. Run focused checks
 
