@@ -19,16 +19,15 @@ export default function SoloTable() {
 function Playing({ game }: { game: SoloGame }) {
   const t = useTranslation();
   const { play, stepBot, saveError, retrySave } = useSolo();
-  // The bots play at once, one action after the other; what they did is shown at a pace the player can follow.
   const incoming = useMemo(() => soloView(game), [game]);
   const { view, legal, settled } = usePaced(incoming, soloLegal(game));
   const over = view.phase.kind === 'over' && settled;
 
   useEffect(() => {
-    if (saveError || !botToMove(game)) return;
+    if (!settled || saveError || !botToMove(game)) return;
     const timer = setTimeout(stepBot);
     return () => clearTimeout(timer);
-  }, [game, stepBot, saveError]);
+  }, [game, stepBot, saveError, settled]);
 
   useEffect(() => {
     if (over) router.replace('/solo/results');

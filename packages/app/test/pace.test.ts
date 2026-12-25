@@ -76,10 +76,15 @@ test('one advance never consumes a substantive state before an urgent follower',
 
 test('a step is timed by what happened in it', () => {
   const entry = (type: string, player?: number) => ({ type, player }) as LogEntry;
-  assert.deepEqual(timing([entry('draw', 1)], 0), { hold: QUICK_MS, urgent: false });
-  assert.deepEqual(timing([entry('endTurn', 1)], 0), { hold: QUICK_MS, urgent: false });
-  assert.deepEqual(timing([entry('lay', 1)], 0), { hold: STEP_MS, urgent: false });
-  assert.deepEqual(timing([{ type: 'reshuffle' }, entry('draw', 1)], 0), { hold: STEP_MS, urgent: false });
+  assert.deepEqual(timing([entry('draw', 1)], 0), { hold: 700, urgent: false });
+  assert.deepEqual(timing([entry('endTurn', 1)], 0), { hold: 700, urgent: false });
+  assert.deepEqual(timing([entry('lay', 1)], 0), { hold: 1400, urgent: false });
+  assert.deepEqual(timing([{ type: 'reshuffle' }, entry('draw', 1)], 0), { hold: 1400, urgent: false });
+  const room = [{ bot: false }, { bot: false }, { bot: true }, { bot: false, status: 'bot-replaced' }];
+  assert.equal(timing([entry('draw', 1)], 0, room).hold, QUICK_MS);
+  assert.equal(timing([entry('lay', 1)], 0, room).hold, STEP_MS);
+  assert.equal(timing([entry('lay', 2)], 0, room).hold, 1400);
+  assert.equal(timing([entry('lay', 3)], 0, room).hold, 1400);
   assert.deepEqual(timing([entry('lay', 1)], 1), { hold: STEP_MS, urgent: true });
   assert.deepEqual(timing([entry('lay', 1), { type: 'gameOver', winner: 1 }], 0), { hold: OVER_MS, urgent: false });
 });

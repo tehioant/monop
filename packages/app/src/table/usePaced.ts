@@ -2,7 +2,7 @@
 
 import type { Action, PlayerView } from '@atlas/engine';
 import { useEffect, useState } from 'react';
-import { advance, push, settled, start, timing } from './pace.ts';
+import { advance, push, settled, start, timing, type Seats } from './pace.ts';
 
 const NONE: readonly Action[] = [];
 
@@ -20,7 +20,7 @@ export interface Paced {
  * in it, as they come from the engine or the server; a state is told from the one before by the length of its log.
  * An immediate state (a timed online response) takes priority over queued animations.
  */
-export function usePaced(view: PlayerView, legal: readonly Action[], immediate = false): Paced {
+export function usePaced(view: PlayerView, legal: readonly Action[], immediate = false, seats?: Seats): Paced {
   const [{ pace, now }, setState] = useState(() => ({ pace: start(view), now: Date.now() }));
   const length = view.log.length;
 
@@ -33,9 +33,9 @@ export function usePaced(view: PlayerView, legal: readonly Action[], immediate =
       const now = Date.now();
       // A shorter log is another game, or a server that restarted from an earlier state: nothing to catch up on.
       if (length <= known || view.viewer !== latest.viewer) return { pace: start(view), now };
-      return { pace: push(state.pace, view, timing(view.log.slice(known), view.viewer), now), now };
+      return { pace: push(state.pace, view, timing(view.log.slice(known), view.viewer, seats), now), now };
     });
-  }, [view, immediate]);
+  }, [view, immediate, seats]);
 
   useEffect(() => {
     if (immediate || settled(pace, now)) return;
