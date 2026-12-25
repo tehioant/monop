@@ -71,7 +71,7 @@ function Playing({ game, room, reconnecting, onAction, onLeave, leaving, leaveFa
   const paused = game.paused === true;
   const localExit = reconnecting || paused;
   // The server's states can come in a burst (a bot's whole turn): the table shows them one at a time.
-  const { view, legal, settled } = usePaced(game.view, game.legalActions, paused || game.deadline?.kind === 'response');
+  const { view, legal, settled } = usePaced(game.view, game.legalActions, paused || game.deadline?.kind === 'response', room.players);
   const over = view.phase.kind === 'over' && settled;
   return (
     <SafeAreaView style={styles.game}>

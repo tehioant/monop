@@ -59,9 +59,18 @@ export const STEP_MS = 700;
 /** The last state of a game stays up before the results. */
 export const OVER_MS = 1500;
 
+export type Seats = readonly { bot: boolean; status?: string }[];
+
 /** How to pace the state that `entries` led to, for the player at seat `viewer`: the log entries added since the state before. */
-export function timing(entries: readonly LogEntry[], viewer: PlayerId): Timing {
+export function timing(entries: readonly LogEntry[], viewer: PlayerId, seats?: Seats): Timing {
   const urgent = entries.some((entry) => 'player' in entry && entry.player === viewer);
   if (entries.some((entry) => entry.type === 'gameOver')) return { hold: OVER_MS, urgent };
-  return { hold: entries.every((entry) => QUICK.includes(entry.type)) ? QUICK_MS : STEP_MS, urgent };
+  const hold = entries.every((entry) => QUICK.includes(entry.type)) ? QUICK_MS : STEP_MS;
+  // Without a room (solo or tutorial), every opponent is a bot.
+  const bot = entries.some((entry) => {
+    if (!('player' in entry)) return false;
+    const seat = seats?.[entry.player];
+    return !seats || seat?.bot || seat?.status === 'bot-replaced';
+  });
+  return { hold: bot && !urgent ? hold * 2 : hold, urgent };
 }
