@@ -131,7 +131,10 @@ test('home confirmation cancel retains a save; accept calls actual abandon; Sett
     'react-native': { ...native, Alert: { alert(_a: any, _b: any, options: any) { buttons = options; } } },
     '../table/parts.tsx': { Button() {} },
   }).default;
-  const tree = runtime.render(Home); assert.ok(nodes(tree).some(n => n.props?.label === 'Settings'));
+  const tree = runtime.render(Home);
+  const logo = nodes(tree).find(n => n.type === 'Image' && n.props.accessibilityLabel === 'Atlas');
+  assert.ok(logo?.props.source.endsWith('atlas.webp'));
+  assert.ok(nodes(tree).some(n => n.props?.label === 'Settings'));
   nodes(tree).find(n => n.props?.label === 'Abandon solo game').props.onPress();
   buttons.find(b => b.style === 'cancel').onPress?.(); assert.ok(store.getState().game);
   buttons.find(b => b.style === 'destructive').onPress(); assert.equal(store.getState().game, null);

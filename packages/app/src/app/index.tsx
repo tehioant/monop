@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from '../i18n/locale.tsx';
 import { RulesButton } from '../rules/RulesButton.tsx';
@@ -37,7 +37,7 @@ export default function Home() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.home}>
-        <Text style={styles.title}>Atlas</Text>
+        <Image source={require('../../assets/atlas.webp')} style={styles.logo} resizeMode="contain" accessibilityLabel="Atlas" accessibilityRole="header" accessible />
         <Text style={styles.tagline}>{t('home.tagline')}</Text>
         {offer && (
           <View style={styles.offer}>
@@ -69,6 +69,6 @@ const styles = StyleSheet.create({
   home: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 12 },
   offer: { padding: 12, gap: 8, borderRadius: 8, backgroundColor: colors.surface },
   offerText: { color: colors.ink, fontSize: 16 },
-  title: { color: colors.ink, fontSize: 48, fontWeight: '800', textAlign: 'center' },
+  logo: { alignSelf: 'center', width: 160, height: 136 },
   tagline: { color: colors.muted, fontSize: 16, textAlign: 'center', marginBottom: 24 },
 });

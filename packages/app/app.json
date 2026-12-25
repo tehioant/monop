@@ -8,7 +8,10 @@
     "userInterfaceStyle": "light",
     "icon": "./assets/icon.png",
     "ios": { "bundleIdentifier": "com.tehioant.atlas" },
-    "android": { "package": "com.tehioant.atlas" },
+    "android": {
+      "package": "com.tehioant.atlas",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#14283D" }
+    },
     "plugins": [
       ["expo-splash-screen", { "image": "./assets/splash.png", "imageWidth": 160, "resizeMode": "contain", "backgroundColor": "#14283D" }],
       "expo-router",
