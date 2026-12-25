@@ -122,3 +122,26 @@ test('starting practice still works when the device cannot store the decision', 
   assert.equal(warn.mock.callCount(), 1);
   assert.ok(!JSON.stringify(warn.mock.calls[0]?.arguments).includes('private device'));
 });
+
+test('French home exposes accessible solo, online and settings controls without a save', () => {
+  const h = hooks();
+  const paths: string[] = [];
+  const Home = loadComponent(`${src}app/index.tsx`, {
+    react: h.react, 'react-native': native, 'react-native-reanimated': animated,
+    'expo-router': { router: { push: (path: string) => paths.push(path) } },
+    'expo-secure-store': { getItem: () => 'skipped' },
+    '../i18n/locale.tsx': { useTranslation: () => french },
+    '../solo/store.ts': { useSolo: (pick: Function) => pick({ game: null }) },
+  }).default;
+  const tree = h.render(Home);
+  assert.ok(!button(tree, french('home.resume')));
+  for (const label of ['Partie solo', 'Jouer en ligne', 'Paramètres']) {
+    const action = button(tree, label);
+    const control = action.type(action.props);
+    assert.equal(control.type, 'Pressable');
+    assert.equal(control.props.accessibilityLabel, label);
+    assert.equal(control.props.accessibilityRole, 'button');
+    control.props.onPress();
+  }
+  assert.deepEqual(paths, ['/solo/new', '/online', '/settings']);
+});

@@ -6,12 +6,14 @@ import { useTranslation } from '../i18n/locale.tsx';
 import { Button } from '../table/parts.tsx';
 import { colors } from '../table/theme.ts';
 
-export function RulesButton() {
+export function RulesButton({ trigger: Trigger = Button }: {
+  trigger?: React.ComponentType<{ label: string; onPress: () => void; quiet?: boolean }>;
+} = {}) {
   const t = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button quiet label={t('rules.title')} onPress={() => setOpen(true)} />
+      <Trigger quiet label={t('rules.title')} onPress={() => setOpen(true)} />
       {open && <RulesModal onClose={() => setOpen(false)} />}
     </>
   );

@@ -42,7 +42,8 @@ export function componentLoader(mocks: Record<string, any>) {
       if (name === "react-native-safe-area-context")
         return { SafeAreaView: "SafeAreaView" };
       if (name.endsWith(".wav")) return name;
-      if (name.endsWith(".webp")) return createRequire(file).resolve(name);
+      if (name === "expo-font") return { useFonts: () => [true] };
+      if (/\.(webp|ttf)$/.test(name)) return createRequire(file).resolve(name);
       if (name.startsWith(".")) return load(resolve(dirname(file), name));
       return createRequire(file)(name);
     };
