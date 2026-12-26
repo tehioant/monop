@@ -67,7 +67,6 @@ test('empty hand overrides first-turn compensation and extra draw; compensation 
         // Move the country's cards out of their original zones into this seat's table.
         const cities = new Set<string>(country.cities);
         game.deck = game.deck.filter((card) => !cities.has(card));
-        game.market = game.market.filter((card) => !cities.has(card));
         for (const player of game.players) player.hand = player.hand.filter((card) => !cities.has(card));
         game.players[seat]!.table = [{ country: country.id, cities: [...cities], upgrades: [] }];
         if (empty) {
@@ -84,18 +83,22 @@ test('empty hand overrides first-turn compensation and extra draw; compensation 
   }
 });
 
-test('first-turn draws are capped by availability and still allow Market choice', () => {
+test('first-turn draws are capped by the available deck and discard pile', () => {
   const game = beforeTurn(5, 4);
-  game.deck = [];
-  game.discard = [];
-  game.market = game.market.slice(0, 1);
+  const card = game.deck[0]!;
+  game.deck = [card];
   const first = enter(game);
   assert.deepEqual(first.phase, { kind: 'draw', player: 4, remaining: 1 });
-  const card = game.market[0]!;
-  assert.deepEqual(legalActions(first, 4), [{ type: 'drawMarket', card }]);
-  const drawn = applyAction(first, 4, { type: 'drawMarket', card });
+  assert.deepEqual(legalActions(first, 4), [{ type: 'draw' }]);
+  const drawn = applyAction(first, 4, { type: 'draw' });
   assert.deepEqual(drawn.phase, { kind: 'play', player: 4 });
   assert.equal(drawn.players[4]!.hand.at(-1), card);
-  game.market = [];
+  assert.deepEqual(drawn.deck, []);
+
+  game.deck = [];
   assert.deepEqual(enter(game).phase, { kind: 'play', player: 4 });
+  game.discard = [card];
+  const recycled = enter(game);
+  assert.deepEqual(recycled.phase, { kind: 'draw', player: 4, remaining: 1 });
+  assert.deepEqual(legalActions(recycled, 4), [{ type: 'draw' }]);
 });

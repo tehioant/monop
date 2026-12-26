@@ -24,7 +24,7 @@ function RulesModal({ onClose }: { onClose: () => void }) {
   const sections = [
     ['rules.turn', [
       t('rules.start', { hand: RULES.startingHand, draws: RULES.drawsPerTurn, empty: RULES.drawsOnEmptyHand }),
-      t('rules.piles', { market: RULES.marketSize }),
+      t('rules.piles'),
       t('rules.plays', { plays: RULES.playsPerTurn, limit: RULES.handLimit }),
     ]],
     ['rules.cards', [t('rules.deck', { count: CARDS.length }), t('rules.cities'), t('rules.actions')]],

@@ -4,6 +4,7 @@ import type { Bot } from '@atlas/bots';
 import {
   applyAction,
   legalActions,
+  restoreGame,
   RULES,
   viewFor,
   type Action,
@@ -106,7 +107,8 @@ export class Rooms {
     this.#bot = bot;
     this.#store = store;
     this.#timing = timing;
-    for (const { code, countriesToWin, players, startedAt, stateVersion, game } of snapshots) {
+    for (const { code, countriesToWin, players, startedAt, stateVersion, game: stored } of snapshots) {
+      const game = restoreGame(stored);
       const members = players.map(absent);
       const room: Room = { code, countriesToWin, members, game, stateVersion, startedAt: startedAt.getTime(), covered: new Set() };
       this.#byCode.set(code, room);

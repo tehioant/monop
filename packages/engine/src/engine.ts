@@ -56,7 +56,6 @@ export function createGame(options: GameOptions, seed: number, setup: GameSetup 
       bank: [],
       table: [],
     })),
-    market: deck.splice(0, RULES.marketSize), // dealt after the hands
     turn: { player: 0, played: 0 },
     phase: { kind: 'play', player: 0 },
     log: [],
@@ -70,11 +69,8 @@ export function legalActions(state: GameState, player: PlayerId): Action[] {
   if (phase.kind === 'over' || phase.player !== player) return [];
   const { hand, table } = state.players[player]!;
   switch (phase.kind) {
-    case 'draw': {
-      const actions: Action[] = state.deck.length + state.discard.length > 0 ? [{ type: 'draw' }] : [];
-      for (const card of state.market) actions.push({ type: 'drawMarket', card });
-      return actions;
-    }
+    case 'draw':
+      return state.deck.length + state.discard.length > 0 ? [{ type: 'draw' }] : [];
     case 'play': {
       const actions: Action[] = [];
       if (playsLeft(state) > 0) {
@@ -124,14 +120,6 @@ export function applyAction(state: GameState, player: PlayerId, action: Action):
       me.hand.push(drawCard(next)!);
       countDraw(next);
       break;
-    case 'drawMarket': {
-      remove(next.market, action.card);
-      me.hand.push(action.card);
-      const refill = drawCard(next);
-      if (refill) next.market.push(refill);
-      countDraw(next);
-      break;
-    }
     case 'lay': {
       const card = getCard(action.card);
       const country = card.kind === 'city' ? card.country : action.country;
@@ -251,7 +239,6 @@ export function viewFor(state: GameState, player: PlayerId): PlayerView {
     players,
     deckSize: state.deck.length,
     discardTop: state.discard.at(-1) ?? null,
-    market: state.market,
     perks,
     turn: { player: state.turn.player, playsLeft: playsLeft(state) },
     phase: state.phase,
@@ -311,7 +298,7 @@ function startTurn(state: GameState, player: PlayerId): void {
   let wanted = firstTurn ? player : usual;
   if (me.hand.length === 0) wanted = RULES.drawsOnEmptyHand;
   // Every draw takes one card out of these three zones, so the count stays right for the whole draw phase.
-  const draws = Math.min(wanted, state.deck.length + state.discard.length + state.market.length);
+  const draws = Math.min(wanted, state.deck.length + state.discard.length);
   state.phase = draws > 0 ? { kind: 'draw', player, remaining: draws } : { kind: 'play', player };
 }
 
@@ -516,7 +503,6 @@ function checkGameOver(state: GameState): void {
     state.phase.kind === 'play' &&
     state.deck.length === 0 &&
     state.discard.length === 0 &&
-    state.market.length === 0 &&
     state.players.every((p) => p.hand.length === 0)
   ) {
     endGame(state, null);
@@ -558,7 +544,6 @@ function clone(state: GameState): GameState {
     rng: state.rng,
     deck: [...state.deck],
     discard: [...state.discard],
-    market: [...state.market],
     players: state.players.map(
       (p): PlayerState => ({
         hand: [...p.hand],

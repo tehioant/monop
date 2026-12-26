@@ -121,7 +121,8 @@ export function Table({ view, legal, names, onAction }: TableProps) {
   const now = view.log.length;
   const fresh = selection.at === view;
   const { picks, paying } = fresh ? selection : NOTHING;
-  const selected = selection.card !== null && shownCards(view).has(selection.card) ? selection.card : null;
+  const visibleCards = shownCards(view);
+  const selected = selection.card !== null && visibleCards.has(selection.card) ? selection.card : null;
   const select = (change: Partial<Selection>) => setSelection({ card: selected, picks, paying, ...change, at: view });
   /** Sends an action; what was picked for it has served. */
   const send = (action: Action) => {
@@ -216,7 +217,7 @@ export function Table({ view, legal, names, onAction }: TableProps) {
     // A card whose text stayed up while the game moved on is selected anew by a tap, to be played.
     onPress: () => select({ card: id === selected && (selectedActions || !byCard.has(id)) ? null : id, picks: {} }),
   });
-  /** A card of the viewer's or of the Market: dimmed unless it has a legal action, which a tap then offers. */
+  /** A card of the viewer: dimmed unless it has a legal action, which a tap then offers. */
   const tappable = (id: CardId): Tappable => {
     // While the viewer owes, a tap on a card they can pay with picks it too; not once the payment is on its way.
     const payable = queue.length === 0 ? pay?.cards.find((card) => card.key === id) : undefined;
@@ -309,37 +310,21 @@ export function Table({ view, legal, names, onAction }: TableProps) {
         <View style={styles.help}><RulesButton /></View>
         <View style={[styles.row, styles.tableHeader]}>
           <Text style={styles.target}>{t('board.goal', { count: view.options.countriesToWin })}</Text>
-          <View style={styles.piles}>
-            <View ref={anchor('deck')} style={styles.piles}>
-              {view.deckSize > 0 && <DeckBack />}
-              <Text style={shared.small}>{t('board.deck', { count: view.deckSize })}</Text>
-            </View>
-            <View ref={anchor('discard')} style={styles.piles}>
-              <Text style={shared.small}>· {t(view.discardTop === null ? 'board.emptyDiscard' : 'board.discard')}</Text>
-              {view.discardTop !== null && <Chip {...readable(view.discardTop)} />}
-            </View>
+          <View ref={anchor('deck')} style={styles.deck}>
+            {view.deckSize > 0 && <DeckBack />}
+            <Text style={shared.small}>{t('board.deck', { count: view.deckSize })}</Text>
           </View>
         </View>
 
-        <View style={styles.middle}>
-          <Panel ref={anchor('market')}>
-            <Text style={shared.small}>{t('board.market')}</Text>
-            <View style={styles.cards}>
-              {view.market.map((id) => (
-                <CardView key={id} {...tappable(id)} />
-              ))}
-            </View>
-          </Panel>
-          {/* What happened since the viewer's last turn, the latest last; a tap opens the log in full. */}
-          <Pressable style={styles.log} onPress={() => setLogOpen(true)} accessibilityLabel={t('board.openLog')}>
-            {recent.slice(-LOG_ENTRIES).map((entry, i, lines) => (
-              <Text key={recent.length - lines.length + i} style={i === lines.length - 1 ? styles.latest : shared.small} numberOfLines={2}>
-                {logLine(entry, names, t)}
-              </Text>
-            ))}
-            <Text style={styles.more}>{t('board.since', { count: recent.length })} ▸</Text>
-          </Pressable>
-        </View>
+        {/* What happened since the viewer's last turn, the latest last; a tap opens the log in full. */}
+        <Pressable style={styles.log} onPress={() => setLogOpen(true)} accessibilityLabel={t('board.openLog')}>
+          {recent.slice(-LOG_ENTRIES).map((entry, i, lines) => (
+            <Text key={recent.length - lines.length + i} style={i === lines.length - 1 ? styles.latest : shared.small} numberOfLines={2}>
+              {logLine(entry, names, t)}
+            </Text>
+          ))}
+          <Text style={styles.more}>{t('board.since', { count: recent.length })} ▸</Text>
+        </Pressable>
 
         {/* An opponent is a summary; a tap expands it to their exact cities and bank, another folds it back. */}
         {opponents.map((seat) => {
@@ -411,7 +396,7 @@ export function Table({ view, legal, names, onAction }: TableProps) {
           {prompt()}
         </View>
       </ScrollView>
-      <Flights flights={flights} />
+      <Flights flights={flights.filter(({ card }) => card === null || visibleCards.has(card))} />
       {logOpen && <LogSheet log={view.log} viewer={view.viewer} names={names} onClose={() => setLogOpen(false)} />}
     </View>
   );
@@ -431,13 +416,11 @@ const styles = StyleSheet.create({
   ownContent: { paddingTop: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
   tableHeader: { flexWrap: 'wrap', rowGap: 4 },
-  middle: { flexDirection: 'row', gap: 8 },
-  // The latest entries, beside the Market and no taller than it.
-  log: { flex: 1, justifyContent: 'flex-end', gap: 2, overflow: 'hidden' },
+  log: { gap: 2 },
   latest: { color: colors.ink, fontSize: 12, fontWeight: '600' },
   more: { color: colors.accent, fontSize: 12, fontWeight: '600' },
   cards: { flexDirection: 'row', gap: 6 },
-  piles: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  deck: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   mine: { marginHorizontal: 12 },
   target: { color: colors.ink, fontSize: 16, fontWeight: '700' },
   prompt: { color: colors.ink, fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingTop: 8 },

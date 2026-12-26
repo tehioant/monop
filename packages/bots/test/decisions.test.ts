@@ -29,7 +29,6 @@ function position(players: PlayerState[], player = 0): GameState {
     options: { players: players.length, countriesToWin: 3 },
     rng: 1,
     players,
-    market: deck.splice(0, RULES.marketSize),
     deck,
     discard: [],
     log: [],

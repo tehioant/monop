@@ -6,7 +6,7 @@ import type { CardId, PlayerId, PlayerView } from '@atlas/engine';
 import { completeCount } from './actions.ts';
 
 /** A place cards are in. A hand is a place even when its cards are hidden. */
-export type Zone = 'deck' | 'market' | 'discard' | `${'hand' | 'bank' | 'table'}:${PlayerId}`;
+export type Zone = 'deck' | `${'hand' | 'bank' | 'table'}:${PlayerId}`;
 
 export interface Move {
   /** Null for a card the viewer may not see. */
@@ -19,8 +19,6 @@ export interface Move {
 function places(view: PlayerView): Map<CardId, Zone> {
   const at = new Map<CardId, Zone>();
   for (const card of view.hand) at.set(card, `hand:${view.viewer}`);
-  for (const card of view.market) at.set(card, 'market');
-  if (view.discardTop !== null) at.set(view.discardTop, 'discard');
   view.players.forEach(({ bank, table }, seat) => {
     for (const card of bank) at.set(card, `bank:${seat}`);
     for (const stack of table) for (const card of [...stack.cities, ...stack.upgrades]) at.set(card, `table:${seat}`);
@@ -38,28 +36,27 @@ function actor(before: PlayerView, after: PlayerView): PlayerId | undefined {
 export function movesBetween(before: PlayerView, after: PlayerView): Move[] {
   const was = places(before);
   const now = places(after);
-  const by = actor(before, after);
-  const hand = (seat: PlayerId | undefined): Zone | undefined => (seat === undefined ? undefined : `hand:${seat}`);
+  const hand = (seat: PlayerId): Zone => `hand:${seat}`;
   const moves: Move[] = [];
-  const move = (card: CardId | null, from: Zone | undefined, to: Zone | undefined) => {
-    if (from !== undefined && to !== undefined && from !== to) moves.push({ card, from, to });
+  const move = (card: CardId | null, from: Zone, to: Zone) => {
+    if (from !== to) moves.push({ card, from, to });
   };
 
   for (const [card, to] of now) {
     // A card that comes into sight was in the deck, or in the hand of the player who laid, banked or played it.
     const [place, seat] = to.split(':');
-    const hidden = seat !== undefined && place !== 'hand' ? hand(Number(seat)) : to === 'discard' ? hand(by) : 'deck';
+    const hidden = place === 'hand' ? 'deck' : hand(Number(seat));
     move(card, was.get(card) ?? hidden, to);
   }
-  // A Market card that goes out of sight is in the hand of the player who took it.
-  for (const [card, from] of was) if (from === 'market' && !now.has(card)) move(card, from, hand(by));
 
   // A hand that holds more cards than the moves above account for drew them from the deck, face down.
   after.players.forEach((player, seat) => {
     if (seat === after.viewer) return;
     const zone = hand(seat);
-    const count = (side: 'from' | 'to') => moves.filter((other) => other[side] === zone).length;
-    const drawn = player.handSize - before.players[seat]!.handSize + count('from') - count('to');
+    // A spent action leaves the hand without a flight. Count it so both Windfall draws remain visible.
+    const spent = after.log.slice(before.log.length).filter(entry =>
+      entry.type === 'play' && entry.player === seat && entry.card === after.discardTop).length;
+    const drawn = player.handSize - before.players[seat]!.handSize + moves.filter(move => move.from === zone).length + spent;
     for (let i = 0; i < drawn; i++) move(null, 'deck', zone);
   });
   return moves;
@@ -81,6 +78,6 @@ export function cueBetween(before: PlayerView, after: PlayerView): Cue | null {
   if (after.phase.player === viewer && after.turn.player !== viewer && !waited) return 'alert';
   const complete = (view: PlayerView) => view.players.reduce((count, player) => count + completeCount(player.table), 0);
   if (complete(after) > complete(before)) return 'complete';
-  if (movesBetween(before, after).length === 0) return null;
+  if (movesBetween(before, after).length === 0 && before.discardTop === after.discardTop) return null;
   return actor(before, after) === viewer ? 'play' : 'move';
 }

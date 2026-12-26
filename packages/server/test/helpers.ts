@@ -18,7 +18,7 @@ import type { Sql } from '../src/db.ts';
 import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage, type Versioned } from '../src/protocol.ts';
 import { startServer, type ServerOptions } from '../src/server.ts';
 
-// The stacked deck of the scripted games (hands by seat, then the Market, then the draws): seat 0 starts with
+// The stacked deck of the scripted games (hands by seat, then the draws): seat 0 starts with
 // cities of the three smallest countries and draws the missing ones first, so it can win a 3-country game in a
 // few turns.
 const winning: CardId[] = [...COUNTRIES]
@@ -26,7 +26,7 @@ const winning: CardId[] = [...COUNTRIES]
   .slice(0, 3)
   .flatMap((country) => country.cities);
 const others = CARDS.map((card) => card.id).filter((card) => !winning.includes(card));
-const dealt = RULES.startingHand + RULES.marketSize;
+const dealt = RULES.startingHand;
 export const deck = [
   ...winning.slice(0, RULES.startingHand),
   ...others.slice(0, dealt),

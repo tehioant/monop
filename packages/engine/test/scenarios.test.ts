@@ -6,7 +6,7 @@ import { act, actor, ALL_CARDS, completeCountries, drawAll, playOut, seat, stack
 /** A prepared later turn for scenarios about the unchanged normal draw rules. */
 function normalDraw(game: GameState): GameState {
   game.log = game.players.map((_, player) => ({ type: 'endTurn', player }));
-  game.phase = { kind: 'draw', player: 0, remaining: Math.min(2, game.deck.length + game.market.length) };
+  game.phase = { kind: 'draw', player: 0, remaining: Math.min(2, game.deck.length + game.discard.length) };
   return game;
 }
 
@@ -31,14 +31,13 @@ test('a new game deals 5 cards to each player and lets seat 0 play immediately',
     assert.deepEqual(view.options, options);
     assert.equal(view.hand.length, 5);
     assert.deepEqual(view.players, Array(3).fill({ handSize: 5, bank: [], table: [] }));
-    assert.equal(view.market.length, 3);
-    assert.equal(view.deckSize, ALL_CARDS.length - 15 - 3);
+    assert.equal(view.deckSize, ALL_CARDS.length - 15);
     assert.equal(view.discardTop, null);
     assert.deepEqual(view.phase, { kind: 'play', player: 0 });
     assert.deepEqual(view.log, []);
   }
   assert.ok(legalActions(game, 0).some((action) => action.type === 'endTurn'));
-  assert.ok(!legalActions(game, 0).some((action) => action.type === 'draw' || action.type === 'drawMarket'));
+  assert.ok(!legalActions(game, 0).some((action) => action.type === 'draw'));
 });
 
 test('createGame rejects unsupported options', () => {
@@ -58,7 +57,7 @@ test('a turn draws 2 cards, then allows up to 3 plays: lay a city or bank any ca
   assert.deepEqual(view.phase, { kind: 'play', player: 0 });
   assert.equal(view.turn.playsLeft, 3);
   assert.deepEqual(view.hand.slice(-2), ['lyon', 'coin-1-1']);
-  assert.equal(view.deckSize, ALL_CARDS.length - 12 - 3);
+  assert.equal(view.deckSize, ALL_CARDS.length - 12);
 
   // Cities can be laid or banked, coins only banked; ending the turn is always possible.
   const legal = legalActions(game, 0);
@@ -119,22 +118,23 @@ test('a player ending their turn with more than 7 cards must discard down to 7',
   assert.deepEqual(view.phase, { kind: 'draw', player: 1, remaining: 2 });
 });
 
-test('each draw is taken from the deck or from the Market, which is refilled at once', () => {
-  const market = ['paris', 'cairo', 'tokyo'];
-  let game = normalDraw(createGame({ players: 2, countriesToWin: 3 }, 1, { deck: stack([[], []], ['lyon', 'rome'], market) }));
-  for (const player of [0, 1]) assert.deepEqual(viewFor(game, player).market, market);
+test('the only draw takes the top deck card without revealing it to opponents', () => {
+  const deck = stack([[], []], ['lyon', 'rome']);
+  const game = normalDraw(createGame({ players: 2, countriesToWin: 3 }, 1, { deck }));
+  const before = viewFor(game, 1);
+  assert.deepEqual(legalActions(game, 0), [{ type: 'draw' }]);
+  assert.deepEqual(legalActions(game, 1), []);
 
-  game = act(game, { type: 'drawMarket', card: 'cairo' });
-  const view = viewFor(game, 1);
-  assert.deepEqual(view.market, ['paris', 'tokyo', 'lyon']); // refilled from the top of the deck
-  assert.equal(viewFor(game, 0).hand.at(-1), 'cairo');
-  assert.deepEqual(view.phase, { kind: 'draw', player: 0, remaining: 1 });
-  assert.deepEqual(view.log.slice(2), [{ type: 'drawMarket', player: 0, card: 'cairo' }]);
-
-  game = act(game, { type: 'draw' });
-  assert.equal(viewFor(game, 0).hand.at(-1), 'rome');
-  assert.deepEqual(viewFor(game, 0).market, ['paris', 'tokyo', 'lyon']);
-  assert.equal(viewFor(game, 0).phase.kind, 'play');
+  const drawn = act(game, { type: 'draw' });
+  assert.deepEqual(viewFor(drawn, 0).hand, [...viewFor(game, 0).hand, 'lyon']);
+  assert.deepEqual(viewFor(drawn, 1), {
+    ...before,
+    players: [{ ...before.players[0], handSize: 6 }, before.players[1]],
+    deckSize: before.deckSize - 1,
+    phase: { kind: 'draw', player: 0, remaining: 1 },
+    log: [...before.log, { type: 'draw', player: 0 }],
+  });
+  assert.deepEqual(legalActions(drawn, 0), [{ type: 'draw' }]);
 });
 
 test('a player who starts a turn with an empty hand draws 4 instead of 2', () => {
@@ -150,9 +150,9 @@ test('a player who starts a turn with an empty hand draws 4 instead of 2', () =>
 });
 
 test('an empty deck is rebuilt by shuffling the discard pile, in an order set by the seed', () => {
-  // Cards for the hands, the Market and 2 turns each of draws from the deck. Nobody plays a card,
+  // Cards for the hands and 2 turns each of draws from the deck. Nobody plays a card,
   // so each player ends their second turn by discarding 2.
-  const deck = stack([[], []]).slice(0, 2 * 5 + 3 + 8);
+  const deck = stack([[], []]).slice(0, 2 * 5 + 8);
   const drawsAfterReshuffle = (seed: number) => {
     let game = normalDraw(createGame({ players: 2, countriesToWin: 3 }, seed, { deck }));
     game = act(drawAll(game), { type: 'endTurn' });
@@ -187,7 +187,7 @@ test('an empty deck is rebuilt by shuffling the discard pile, in an order set by
 test('Windfall draws 2 extra cards from the deck and counts as one of the plays', () => {
   const deck = stack([['windfall-1'], []], ['lyon', 'rome', 'milan', 'naples']);
   let game = drawAll(normalDraw(createGame({ players: 2, countriesToWin: 3 }, 1, { deck })));
-  const { market, deckSize } = viewFor(game, 0);
+  const { deckSize } = viewFor(game, 0);
   // Like any card it can be banked instead; it cannot be laid.
   assert.deepEqual(
     legalActions(game, 0).filter((a) => 'card' in a && a.card === 'windfall-1'),
@@ -201,26 +201,24 @@ test('Windfall draws 2 extra cards from the deck and counts as one of the plays'
   const view = viewFor(game, 1);
   assert.deepEqual(viewFor(game, 0).hand.slice(-2), ['milan', 'naples']);
   assert.equal(view.deckSize, deckSize - 2);
-  assert.deepEqual(view.market, market);
   assert.equal(view.discardTop, 'windfall-1');
   assert.deepEqual(view.turn, { player: 0, playsLeft: 2 });
   assert.deepEqual(view.log.at(-1), { type: 'play', player: 0, card: 'windfall-1' });
 });
 
-test('with the deck and the discard pile both empty, a player draws what is available', () => {
-  // One card beyond the hands: it is the whole Market, and the deck is empty.
+test('the last deck card caps draws and Windfall cannot draw itself', () => {
   const deck = stack([['windfall-1'], []]).slice(0, 2 * 5 + 1);
   let game = normalDraw(createGame({ players: 2, countriesToWin: 3 }, 1, { deck }));
-  const [card] = viewFor(game, 0).market;
+  assert.equal(viewFor(game, 0).deckSize, 1);
   assert.deepEqual(viewFor(game, 0).phase, { kind: 'draw', player: 0, remaining: 1 });
-  assert.deepEqual(legalActions(game, 0), [{ type: 'drawMarket', card }]);
+  assert.deepEqual(legalActions(game, 0), [{ type: 'draw' }]);
 
   // A Windfall with nothing to draw is still a play.
-  game = act(game, { type: 'drawMarket', card: card! }, { type: 'play', card: 'windfall-1' });
+  game = act(game, { type: 'draw' }, { type: 'play', card: 'windfall-1' });
   let view = viewFor(game, 0);
   assert.equal(view.hand.length, 5);
   assert.equal(view.turn.playsLeft, 2);
-  assert.deepEqual([view.market, view.deckSize, view.discardTop], [[], 0, 'windfall-1']);
+  assert.deepEqual([view.deckSize, view.discardTop], [0, 'windfall-1']);
 
   // The discarded Windfall is now the only card left to draw.
   game = act(game, { type: 'endTurn' });

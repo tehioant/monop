@@ -8,8 +8,8 @@ The sections below this one are **historical issue-14 data and experiments**, no
 The graded rule is now implemented in `packages/engine/src/engine.ts`: seat *s* draws *s* cards on its
 first turn (seat 0 starts in play). A first turn means no own `endTurn` in the log; a prior Veto,
 decline or payment response does not count. Precedence is **empty hand: 4 > first turn: seat >
-normal turn: 2 (3 with extra-draw perk)**. Availability, Market choices and the seven-card end-turn
-limit are unchanged. No save-shape change, card-data change or bot-policy tuning was made.
+normal turn: 2 (3 with extra-draw perk)**. Draws are now deck-only, capped by the deck and recyclable discards. The seven-card end-turn
+limit is unchanged. The measurements below predate deck-only draws.
 
 ### New measurements on the implemented rule
 

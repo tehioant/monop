@@ -42,8 +42,7 @@ function annToPlay(): GameState {
   const placed = new Set(state.players.flatMap((player) => [
     ...player.hand, ...player.bank, ...player.table.flatMap((stack) => stack.cities),
   ]));
-  state.market = ['coin-3-1', 'coin-3-2', 'coin-3-3'];
-  state.deck = CARDS.map((card) => card.id).filter((card) => !placed.has(card) && !state.market.includes(card));
+  state.deck = CARDS.map((card) => card.id).filter((card) => !placed.has(card));
   state.log = [0, 1, 2].map((player) => ({ type: 'endTurn', player }));
   return state;
 }
@@ -213,7 +212,6 @@ test('a debt the payable cards cannot cover takes them all, and goes on with wha
   const deck = [
     ...['debt-1', 'coin-2-1', 'coin-2-2', 'coin-2-3', 'coin-2-4'],
     ...['sydney', 'melbourne', 'upgrade-1', 'coin-1-1', 'coin-1-2'],
-    ...['coin-3-1', 'coin-3-2', 'coin-3-3'], // the Market
     ...['coin-1-3', 'coin-1-4', 'coin-1-5', 'coin-1-6', 'coin-2-5', 'coin-4-1'],
   ];
   const state = act(

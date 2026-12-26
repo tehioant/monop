@@ -246,7 +246,7 @@ export function rate(view: PlayerView, depth: Depth): (action: Action) => number
 
   // Once no card is left to draw, a card kept in hand is kept for ever: if every player did that, the game
   // would never end. So the hand is played out.
-  const mustPlay = !canDraw && view.market.length === 0 && hand.length > 0 && view.turn.playsLeft > 0;
+  const mustPlay = !canDraw && hand.length > 0 && view.turn.playsLeft > 0;
   /** What ending the turn costs: the cards over the hand limit, which will have to be discarded. */
   const discards = hand
     .map(want)
@@ -260,8 +260,6 @@ export function rate(view: PlayerView, depth: Depth): (action: Action) => number
     switch (action.type) {
       case 'draw':
         return DECK;
-      case 'drawMarket':
-        return want(action.card);
       case 'lay': {
         const card = getCard(action.card);
         return 1 + gain(moved(mine, action.card, card.kind === 'city' ? card.country : action.country));

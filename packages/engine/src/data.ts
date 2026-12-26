@@ -9,7 +9,6 @@ export const RULES = {
   drawsWithPerk: 3,
   /** Draws for a player who starts their turn with an empty hand. */
   drawsOnEmptyHand: 4,
-  marketSize: 3,
   windfallDraws: 2,
   /** What a Levy charges every opponent. */
   levyAmount: 2,

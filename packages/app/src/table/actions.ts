@@ -170,14 +170,14 @@ export function promptText(view: PlayerView, names: readonly string[], t: Transl
   return withDetails(t('phase.move', { action }), rest, names, t);
 }
 
-/** Every card the viewer can see on the table: their hand, the Market, the discard top, every bank and country. */
+/** Every card the viewer can see on the table: their hand, every bank and country. */
 export function shownCards(view: PlayerView): Set<CardId> {
   const laid = view.players.flatMap(({ bank, table }) => [...bank, ...table.flatMap((stack) => [...stack.cities, ...stack.upgrades])]);
-  return new Set([...view.hand, ...view.market, ...laid, ...(view.discardTop === null ? [] : [view.discardTop])]);
+  return new Set([...view.hand, ...laid]);
 }
 
 export interface ActionGroups {
-  /** Actions that use a card the viewer acts with: in their hand, in the Market, in their bank or laid by them. */
+  /** Actions that use a card the viewer acts with: in their hand, in their bank or laid by them. */
   byCard: Map<CardId, Action[]>;
   /** Every other action, offered as a plain button. */
   general: Action[];
@@ -191,7 +191,7 @@ export interface ActionGroups {
 export function groupActions(view: PlayerView, legal: readonly Action[]): ActionGroups {
   const me = view.players[view.viewer]!;
   const laid = me.table.flatMap((stack) => [...stack.cities, ...stack.upgrades]);
-  const tappable = new Set([...view.hand, ...view.market, ...me.bank, ...laid]);
+  const tappable = new Set([...view.hand, ...me.bank, ...laid]);
   const groups: ActionGroups = { byCard: new Map(), general: [] };
   for (const action of legal) {
     if ('card' in action && tappable.has(action.card)) {

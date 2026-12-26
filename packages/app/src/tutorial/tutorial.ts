@@ -4,14 +4,13 @@ const HUMAN = 0;
 const BOT = 1;
 const SEED = 42;
 
-// Opening hands, Market, then fixed draws. The rest is the untouched catalog in catalog order.
+// Opening hands, then fixed draws. The rest is the untouched catalog in catalog order.
 const OPENING = [
   'cairo', 'coin-4-1', 'windfall-1', 'veto-1', 'sydney', // learner
   'levy-1', 'levy-2', 'coin-1-4', 'coin-2-4', 'coin-3-4', // practice opponent (no counter-Veto)
-  'paris', 'coin-1-1', 'coin-1-2', // Market
   'alexandria', 'melbourne', 'coin-1-3', // Windfall, then opponent's first draw
-  'lyon', 'marseille', // Paris refill, then learner's deck draw
-  'coin-2-1', 'coin-2-2', 'coin-2-3', 'coin-3-1', 'coin-3-2', // opponent draws, Lyon refill, learner draws
+  'paris', 'marseille', // learner’s second turn
+  'coin-2-1', 'coin-2-2', 'lyon', 'coin-3-1', 'coin-3-2', // opponent draws, then learner’s three draws
 ];
 
 type Lesson = { kind: 'human'; action: Action; hint: `tutorial.${string}` } | { kind: 'bot'; action: Action };
@@ -28,8 +27,8 @@ const LESSONS = [
   { kind: 'bot', action: { type: 'play', card: 'levy-2' } },
   { kind: 'human', action: { type: 'play', card: 'veto-1' }, hint: 'tutorial.veto' },
   { kind: 'bot', action: { type: 'endTurn' } },
-  // The Market refill comes off the deck before the next draw. Australia unlocks the fourth play.
-  { kind: 'human', action: { type: 'drawMarket', card: 'paris' }, hint: 'tutorial.parisMarket' },
+  // Australia unlocks the fourth play.
+  { kind: 'human', action: { type: 'draw' }, hint: 'tutorial.deckDraw' },
   { kind: 'human', action: { type: 'draw' }, hint: 'tutorial.deckDraw' },
   { kind: 'human', action: { type: 'lay', card: 'alexandria' }, hint: 'tutorial.alexandria' },
   { kind: 'human', action: { type: 'lay', card: 'sydney' }, hint: 'tutorial.sydney' },
@@ -40,7 +39,7 @@ const LESSONS = [
   { kind: 'bot', action: { type: 'draw' } },
   { kind: 'bot', action: { type: 'endTurn' } },
   // Egypt now grants the third draw. Marseille completes France and wins through the engine.
-  { kind: 'human', action: { type: 'drawMarket', card: 'lyon' }, hint: 'tutorial.lyonMarket' },
+  { kind: 'human', action: { type: 'draw' }, hint: 'tutorial.extraDraw' },
   { kind: 'human', action: { type: 'draw' }, hint: 'tutorial.deckDraw' },
   { kind: 'human', action: { type: 'draw' }, hint: 'tutorial.deckDraw' },
   { kind: 'human', action: { type: 'lay', card: 'lyon' }, hint: 'tutorial.lyon' },

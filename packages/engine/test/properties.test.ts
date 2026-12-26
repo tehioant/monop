@@ -107,7 +107,7 @@ test('every card is in exactly one zone, every laid city in a country it belongs
   forAllGames((config, g) => {
     randomGame(config, g, (state) => {
       const { view, hands, tables, discarded } = zones(state);
-      const visible = [...hands.flat(), ...tables, ...view.market, ...discarded];
+      const visible = [...hands.flat(), ...tables, ...discarded];
       assert.equal(new Set(visible).size, visible.length, 'a card is in two zones');
       assert.ok(visible.every((card) => cardIds.has(card)));
       assert.equal(visible.length + view.deckSize, ALL_CARDS.length, 'a card was lost or created');
@@ -155,7 +155,7 @@ test('actions that are not listed are rejected', () => {
     fc.constantFrom<Action>({ type: 'draw' }, { type: 'endTurn' }, { type: 'decline' }),
     fc.record(
       {
-        type: fc.constantFrom('drawMarket', 'lay', 'reassign', 'play', 'pay', 'bank', 'discard'),
+        type: fc.constantFrom('lay', 'reassign', 'play', 'pay', 'bank', 'discard'),
         card,
         country: fc.constantFrom(...COUNTRIES.map((country) => country.id)),
         target: fc.nat(5),
@@ -197,7 +197,6 @@ test('games terminate: won exactly when someone completes enough countries, else
     if (view.phase.kind === 'over' && view.phase.winner === null) {
       assert.equal(view.deckSize, 0);
       assert.equal(view.discardTop, null);
-      assert.deepEqual(view.market, []);
       assert.ok(view.players.every((p) => p.handSize === 0));
     }
   });
@@ -206,29 +205,24 @@ test('games terminate: won exactly when someone completes enough countries, else
 test('a view never shows a card from another hand or from the deck', () => {
   forAllGames((config, g) => {
     let logged = 0;
-    let marketBefore: CardId[] = [];
     randomGame(config, g, (state) => {
       const { view, hands, tables, discarded } = zones(state);
       for (let viewer = 0; viewer < config.players; viewer++) {
-        const known = new Set([...hands[viewer]!, ...tables, ...view.market, ...discarded]);
+        const known = new Set([...hands[viewer]!, ...tables, ...discarded]);
         const { log, ...table } = viewFor(state, viewer);
         assert.deepEqual(
           cardsIn(table).filter((card) => !known.has(card)),
           [],
         );
-        // Log entries are checked when they appear: what they name was public at that time (a card taken
-        // from the Market, a Veto played and then returned to its player's hand) or is public now.
+        // A Veto can be played publicly and returned to a private hand in the same action.
         const fresh = log.slice(logged);
         const returned = fresh.flatMap((entry) => (entry.type === 'return' ? [entry.card] : []));
         assert.deepEqual(
-          cardsIn(fresh).filter(
-            (card) => !known.has(card) && !marketBefore.includes(card) && !returned.includes(card),
-          ),
+          cardsIn(fresh).filter((card) => !known.has(card) && !returned.includes(card)),
           [],
         );
       }
       logged = view.log.length;
-      marketBefore = view.market;
     });
   });
 });

@@ -10,7 +10,11 @@ test('own holdings and prompts have a scrollable area independent of the opponen
     '../settings/feedback.ts': { signal() {} },
   });
   const view = viewFor(createGame({ players: 5, countriesToWin: 3 }, 1), 0);
+  view.discardTop = 'windfall-1';
   const tree = runtime.render(() => Table({ view, legal: [], names: ['You', 'A', 'B', 'C', 'D'], onAction() {} }));
+  assert.deepEqual(nodes(tree).filter((node) => node.type?.name === 'CardView').map((node) => node.props.id), view.hand);
+  assert.ok(!nodes(tree).some((node) => node.type?.name === 'Chip'));
+  assert.ok(nodes(tree).some((node) => node.type?.name === 'DeckBack'));
   const own = nodes(tree).find((node) => node.props?.style?.borderTopWidth === 1);
   assert.equal(own.type, 'ScrollView', 'large own holdings must not overflow an unscrollable area');
   assert.equal(nodes(tree).filter((node) => node.props?.accessibilityLabel?.endsWith('show cities and bank')).length, 4);
@@ -106,6 +110,9 @@ test('Table measures its board viewport and emits a flight for a newly drawn car
     assert.equal(flights.length, 1, 'actual Table must pass a measured draw flight to Flights');
     assert.equal(flights[0].card, 'coin-1-1');
     assert.notDeepEqual(flights[0].from, flights[0].to);
+    // A newer authoritative view can remove a card while its earlier flight is still mounted.
+    view = { ...view, hand: view.hand.slice(0, -1), discardTop: 'coin-1-1' };
+    assert.deepEqual(nodes(render()).find((node) => node.type?.name === 'Flights').props.flights, []);
   } finally { runtime.unmount(); globalThis.requestAnimationFrame = original; }
 });
 

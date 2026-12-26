@@ -9,13 +9,16 @@ const player = (hand: string[], bank: string[] = [], table: PlayerState['table']
 // Inputs are independently prepared at the exact engine phase under test; no prior moves are executed.
 function prepared(cursor: number, overrides: Partial<Tutorial['state']>): Tutorial {
   const start = startTutorial()!;
-  return { cursor, state: { ...start.state, deck: ['coin-1-12'], market: [], log: [], ...overrides } };
+  return { cursor, state: { ...start.state, deck: ['coin-1-12'], log: [], ...overrides } };
 }
 
 test('fixed practice deal begins with a real city lay, not the regular shuffled game', () => {
   const game = startTutorial()!;
   assert.deepEqual(game, startTutorial());
   assert.deepEqual(game.state.players[0]?.hand, ['cairo', 'coin-4-1', 'windfall-1', 'veto-1', 'sydney']);
+  assert.deepEqual(game.state.deck.slice(0, 10), [
+    'alexandria', 'melbourne', 'coin-1-3', 'paris', 'marseille', 'coin-2-1', 'coin-2-2', 'lyon', 'coin-3-1', 'coin-3-2',
+  ]);
   assert.deepEqual(game.state.phase, { kind: 'play', player: 0 });
   const position = tutorialPosition(game);
   assert.equal(position.kind, 'human');
@@ -78,17 +81,17 @@ test('the second Levy is cancelled by a real Veto and does not transfer the city
   assert.equal(next.state.turn.played, 2);
 });
 
-test('a Market draw uses the real refill and an impossible curriculum step fails closed', () => {
+test('a guided draw takes the top card and an impossible curriculum step fails closed', () => {
   const game = prepared(11, {
-    phase: { kind: 'draw', player: 0, remaining: 2 }, market: ['paris', 'coin-1-1', 'coin-1-2'], deck: ['lyon', 'marseille'],
+    phase: { kind: 'draw', player: 0, remaining: 2 }, deck: ['paris', 'marseille'],
   });
-  const draw: Action = { type: 'drawMarket', card: 'paris' };
-  assert.equal(advanceTutorial(game, 'human', { type: 'draw' }), game);
+  const draw: Action = { type: 'draw' };
+  assert.equal(advanceTutorial(game, 'human', { type: 'endTurn' }), game);
   const next = advanceTutorial(game, 'human', draw)!;
-  assert.deepEqual(next.state.market, ['coin-1-1', 'coin-1-2', 'lyon']);
+  assert.deepEqual(next.state.deck, ['marseille']);
   assert.deepEqual(next.state.phase, { kind: 'draw', player: 0, remaining: 1 });
   assert.ok(next.state.players[0]?.hand.includes('paris'));
-  const broken = { ...game, state: { ...game.state, market: ['lyon'] } };
+  const broken = prepared(11, { phase: { kind: 'play', player: 0 } });
   assert.equal(tutorialPosition(broken).kind, 'unavailable');
   assert.equal(advanceTutorial(broken, 'human', draw), broken);
 });

@@ -45,7 +45,7 @@ test('the saved shape is the one SAVE_VERSION stands for', () => {
     [
       'config seed state',
       'bots countriesToWin difficulty',
-      'deck discard log market options phase players rng turn',
+      'deck discard log options phase players rng turn',
       'bank hand table',
       'played player',
     ],
@@ -61,4 +61,12 @@ test('a rematch is a new game with the same settings, dealt from the new seed', 
   assert.equal(next.seed, 6);
   assert.equal(soloView(next).log.length, 0);
   assert.notDeepEqual(soloView(next).hand, soloView(startSolo(config, 5)).hand);
+});
+test('a previous solo save keeps every card and turns old public draws into ordinary draws', () => {
+  const game = startSolo(config, 5);
+  const { deck } = game.state;
+  const old = { ...game.state, market: deck.slice(0, 3), deck: deck.slice(3),
+    log: [{ type: 'drawMarket', player: 0, card: game.state.players[0]!.hand[0] }] };
+  const resumed = deserialize(JSON.stringify({ version: 1, game: { ...game, state: old } }));
+  assert.deepEqual(resumed?.state, { ...game.state, deck: [...old.deck, ...old.market], log: [{ type: 'draw', player: 0 }] });
 });

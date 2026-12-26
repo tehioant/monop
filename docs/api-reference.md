@@ -157,7 +157,7 @@ return { token, name: account.name };
 Both peers send one JSON object per text message, using `Versioned<ClientMessage>` or `Versioned<ServerMessage>`. Here are the public envelope declarations from the [shared protocol](../packages/server/src/protocol.ts), used by the [server](../packages/server/src/server.ts) and [mobile client encoder/decoder](../packages/app/src/online/session.ts).
 
 ```ts
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 export const HEARTBEAT_MS = 5000;
 
@@ -300,8 +300,6 @@ export type Effect = { amount: number } | { take: Play };
 export type Action =
   /** Take the top card of the deck. */
   | { type: 'draw' }
-  /** Take a face-up Market card instead; the Market is refilled from the deck at once. */
-  | { type: 'drawMarket'; card: CardId }
   /** `country` is given for a wild city, and only then: the country it is laid as. */
   | { type: 'lay'; card: CardId; country?: CountryId }
   /** Moves one of the player's laid wild cities to another of its countries. Free: uses no play. */
@@ -357,7 +355,6 @@ export interface PlayerView {
   }[];
   deckSize: number;
   discardTop: CardId | null;
-  market: CardId[];
   /**
    * Every country's perk, in card data order, and the players it is active for: those who hold the country
    * complete, for as long as they do. (Two players can, with wild cities.)
