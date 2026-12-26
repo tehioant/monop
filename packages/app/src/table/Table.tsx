@@ -331,6 +331,21 @@ export function Table({ view, legal, names, onAction }: TableProps) {
   const east = opponents[opponents.length - 1]!;
   const me = view.players[view.viewer]!;
   const ownOpen = expanded === view.viewer || !!pay;
+  const ownSeat = () => (
+    <View ref={anchor(`seat:${view.viewer}`)} style={styles.mine}>
+      <Pressable style={styles.ownToggle} disabled={!!pay} onPress={() => toggle(view.viewer)} accessibilityRole="button"
+        accessibilityState={{ expanded: ownOpen }}>
+        <Text style={styles.name}>{ownOpen ? '▾' : '▸'} {names[view.viewer]} · {t('board.bank', { amount: bankTotal(me.bank) })} · {countries(view, view.viewer, t)}</Text>
+        {!ownOpen && <Stacks table={me.table} />}
+      </Pressable>
+      {ownOpen && (
+        <Panel>
+          {holdings(view.viewer, tappable)}
+          {!me.table.length && !me.bank.length && <Text style={shared.small}>{t('board.emptyHoldings')}</Text>}
+        </Panel>
+      )}
+    </View>
+  );
   const recent = sinceLastTurn(view.log, view.viewer);
   const latest = recent.at(-1);
 
@@ -377,20 +392,7 @@ export function Table({ view, legal, names, onAction }: TableProps) {
 
       {/* The player's own side of the table, with an edge of its own: the board scrolls behind it. */}
       <ScrollView style={styles.own} contentContainerStyle={styles.ownContent} nestedScrollEnabled>
-        <View ref={anchor(`seat:${view.viewer}`)} style={styles.mine}>
-          <Pressable style={styles.ownToggle} disabled={!!pay} onPress={() => toggle(view.viewer)} accessibilityRole="button"
-            accessibilityState={{ expanded: ownOpen }}>
-            <Text style={styles.name}>{ownOpen ? '▾' : '▸'} {names[view.viewer]} · {t('board.bank', { amount: bankTotal(me.bank) })} · {countries(view, view.viewer, t)}</Text>
-            {!ownOpen && <Stacks table={me.table} />}
-          </Pressable>
-          {ownOpen && (
-            <Panel>
-              {holdings(view.viewer, tappable)}
-              {!me.table.length && !me.bank.length && <Text style={shared.small}>{t('board.emptyHoldings')}</Text>}
-            </Panel>
-          )}
-        </View>
-
+        {ownSeat()}
         <Text style={styles.prompt}>{pay?.text ?? veto?.text ?? promptText(view, names, t)}</Text>
         <View ref={anchor('hand')}>
           <ScrollView
