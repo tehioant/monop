@@ -227,3 +227,16 @@ test('four seats wrap around the deck and only public holdings expand', () => {
   render().find(n => n.props?.testID === 'seat-west-3').props.onPress();
   assert.deepEqual(chips(), []);
 });
+
+test('an empty country stack cannot hide its valid neighbor or crash the table', () => {
+  const { Stacks } = loadComponent(new URL('../src/table/Stacks.tsx', import.meta.url).pathname, {
+    '../i18n/locale.tsx': englishLocale, 'react-native': native,
+  });
+  const tree = Stacks({ table: [
+    { country: 'france', cities: [], upgrades: [] },
+    { country: 'italy', cities: ['rome'], upgrades: [] },
+  ] });
+  const labels = nodes(tree).map(node => node.props?.children);
+  assert.ok(labels.includes('Italy'));
+  assert.ok(!labels.includes('France'));
+});

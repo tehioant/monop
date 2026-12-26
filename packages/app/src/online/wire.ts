@@ -99,7 +99,8 @@ export function validState(value: unknown): boolean {
     seat(view.viewer, players) && every(view.hand, card) && count(view.deckSize) &&
     (view.discardTop === null || card(view.discardTop)) &&
     view.players.every(player => record(player) && count(player.handSize) && every(player.bank, card) &&
-      every(player.table, stack => record(stack) && country(stack.country) && every(stack.cities, card) &&
+      every(player.table, stack => record(stack) && country(stack.country) &&
+        Array.isArray(stack.cities) && stack.cities.length > 0 && stack.cities.every(card) &&
         every(stack.upgrades, card) && typeof stack.complete === 'boolean' && count(stack.toll))) &&
     every(view.perks, perk => record(perk) && country(perk.country) && countries.get(perk.country) === perk.perk &&
       every(perk.activeFor, item => seat(item, players))) &&

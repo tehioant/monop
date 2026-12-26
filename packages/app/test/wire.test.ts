@@ -17,6 +17,7 @@ const malformed: [string, (m: any) => void][] = [
   ['options mismatch', m => { m.view.options.players = 3; }],
   ['bank collection', m => { m.view.players[0].bank = null; }],
   ['table fields', m => { m.view.players[0].table = [{ country: 'france', cities: ['paris'] }]; }],
+  ['empty country stack', m => { m.view.players[1].table = [{ country: 'france', cities: [], upgrades: [], complete: false, toll: 0 }]; }],
   ['unknown card', m => { m.view.hand = ['unknown']; }],
   ['unknown country', m => { m.view.perks[0].country = 'unknown'; }],
   ['unknown perk', m => { m.view.perks[0].perk = 'unknown'; }],

@@ -28,7 +28,8 @@ export function Stacks({ table }: { table: Holdings }) {
   return (
     <View style={styles.rack}>
       {table.map(({ country, cities, complete, upgrades }) => {
-        const id = cities.find(city => !city.startsWith('wild-')) ?? cities[0]!;
+        const id = cities.find(city => !city.startsWith('wild-')) ?? cities[0];
+        if (!id) return null;
         const art = cardArtwork[id.startsWith('wild-any-') ? 'wild-any' : id];
         const size = countrySize(country);
         const name = countryName(country, t);

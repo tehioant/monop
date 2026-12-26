@@ -297,7 +297,7 @@ function startTurn(state: GameState, player: PlayerId): void {
   // Empty-hand recovery overrides first-turn compensation, which overrides the extra-draw perk.
   let wanted = firstTurn ? player : usual;
   if (me.hand.length === 0) wanted = RULES.drawsOnEmptyHand;
-  // Every draw takes one card out of these three zones, so the count stays right for the whole draw phase.
+  // Every draw takes one card from the deck or recycled discards, so the count stays right for the whole draw phase.
   const draws = Math.min(wanted, state.deck.length + state.discard.length);
   state.phase = draws > 0 ? { kind: 'draw', player, remaining: draws } : { kind: 'play', player };
 }
