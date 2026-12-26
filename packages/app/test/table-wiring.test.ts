@@ -15,6 +15,9 @@ test('own holdings and prompts have a scrollable area independent of the opponen
   assert.deepEqual(nodes(tree).filter((node) => node.type?.name === 'CardView').map((node) => node.props.id), view.hand);
   assert.ok(!nodes(tree).some((node) => node.type?.name === 'Chip'));
   assert.ok(nodes(tree).some((node) => node.type?.name === 'DeckBack'));
+  const rim = nodes(tree).find(node => node.props?.testID === 'table-rim');
+  assert.equal(rim?.props.pointerEvents, 'none');
+  assert.equal(rim.props.style.position, 'absolute');
   const own = nodes(tree).find((node) => node.props?.style?.borderTopWidth === 1);
   assert.equal(own.type, 'ScrollView', 'large own holdings must not overflow an unscrollable area');
   assert.equal(nodes(tree).filter((node) => node.props?.accessibilityLabel?.includes('show cities and bank')).length, 4);

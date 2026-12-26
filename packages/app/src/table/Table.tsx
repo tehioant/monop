@@ -351,6 +351,7 @@ export function Table({ view, legal, names, onAction }: TableProps) {
 
   return (
     <View ref={anchor('table')} style={styles.table}>
+      <View testID="table-rim" pointerEvents="none" accessible={false} style={styles.rim} />
       <ScrollView
         ref={(node) => { board.current = node; anchor('board')(node); }}
         style={styles.scroll}
@@ -431,6 +432,11 @@ function countries(view: PlayerView, seat: number, t: Translate): string {
 
 const styles = StyleSheet.create({
   table: { flex: 1, backgroundColor: '#10554f' },
+  rim: {
+    position: 'absolute', top: '14%', bottom: '27%', left: '3%', right: '3%',
+    borderRadius: '50%', borderWidth: 1, borderColor: 'rgba(255, 243, 182, 0.29)',
+    boxShadow: '0 0 0 5px rgba(255, 226, 172, 0.07)',
+  },
   scroll: { flex: 1, minHeight: '36%' },
   board: { paddingHorizontal: 4, paddingBottom: 2, gap: 2, flexGrow: 1, justifyContent: 'space-evenly' },
   help: { backgroundColor: '#fff5db', borderRadius: 8 },
@@ -444,7 +450,7 @@ const styles = StyleSheet.create({
   log: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   latest: { color: '#fff5db', fontSize: 13, textAlign: 'center' },
   more: { color: '#ffcd69', fontSize: 12, fontWeight: '600' },
-  own: { flexGrow: 0, flexShrink: 1, borderTopWidth: 1, borderTopColor: '#629286', backgroundColor: '#0c4645' },
+  own: { flexGrow: 0, flexShrink: 1, borderTopWidth: 1, borderTopColor: '#629286', backgroundColor: 'rgba(12, 70, 69, 0.45)' },
   ownContent: { paddingTop: 6 },
   ownToggle: { minHeight: 44, justifyContent: 'center' },
   mine: { marginHorizontal: 10 },
