@@ -15,6 +15,8 @@
     "check:toolchain": "node scripts/check-toolchain.mjs",
     "check:advisories": "node scripts/check-advisories.mjs",
     "build": "npm run --no-if-present build --workspace @atlas/app",
+    "build:ios": "bash scripts/build-ios.sh",
+    "install:ios": "python3 scripts/install-ios.py",
     "format": "prettier --write",
     "lint": "oxlint packages/app packages/server packages/engine packages/bots && fallow --no-cache --format github-annotations --quiet --fail-on-issues --fail-on-parse-error --baseline .fallow-debt.json --health-baseline .fallow-health.json --baseline-mode identity",
     "typecheck": "npm run typecheck --workspaces --if-present",
