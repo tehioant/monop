@@ -17,7 +17,8 @@ import { cueBetween, movesBetween, type Cue, type Move, type Zone } from './move
 import { Button, CARD_HEIGHT, CARD_WIDTH, CardView, Chip, CountryView, DeckBack, Panel, shared, type Tappable } from './parts.tsx';
 import { CardPanel, CardText, PayPanel, VetoPanel } from './Prompt.tsx';
 import { cardPrompt, payPrompt, togglePay, vetoPrompt, type PayPrompt, type Picks } from './prompts.ts';
-import { colors, countryColor } from './theme.ts';
+import { BackFan, Stacks } from './Stacks.tsx';
+import { countryColor } from './theme.ts';
 
 export interface TableProps {
   view: PlayerView;
@@ -29,7 +30,7 @@ export interface TableProps {
   onAction: (action: Action) => boolean | void;
 }
 
-const LOG_ENTRIES = 4;
+const LOG_ENTRIES = 1;
 
 /** What the player has picked but not sent: all of it is dropped by a cancel, and nothing reaches the game. */
 interface Selection {
@@ -66,7 +67,7 @@ function stepBetween(before: PlayerView, after: PlayerView): Step {
 /** After the player has scrolled the board themselves, it is left where they put it for this long. */
 const HANDS_OFF_MS = 4000;
 /** Between two cards of the hand, and before the first. */
-const HAND_GAP = 6;
+const HAND_GAP = -14;
 const HAND_PADDING = 12;
 
 interface Rect extends Point {
@@ -88,8 +89,8 @@ function spot(zone: Zone, viewer: number): { anchor: string; across: number; dow
   const [place, seat] = zone.split(':');
   if (seat === undefined) return { anchor: zone, across: 0.5, down: 0.5 };
   if (place !== 'hand') return { anchor: `seat:${seat}`, across: 0.25, down: 1 };
-  // An opponent's hand is the count in the heading of their area.
-  return Number(seat) === viewer ? { anchor: 'hand', across: 0.5, down: 0.5 } : { anchor: `seat:${seat}`, across: 0.6, down: 0 };
+  // An opponent's hand is the fan above their name.
+  return Number(seat) === viewer ? { anchor: 'hand', across: 0.5, down: 0.5 } : { anchor: `seat:${seat}`, across: 0.5, down: 0 };
 }
 
 // oxlint-disable-next-line max-lines-per-function -- Existing function; remove when split.
@@ -116,8 +117,8 @@ export function Table({ view, legal, names, onAction }: TableProps) {
     setSeen({ view, step: stepBetween(seen.view, view) });
     if (view.log.length <= seen.view.log.length || view.viewer !== seen.view.viewer) setQueue([]);
   }
-  /** The opponents whose area is expanded. */
-  const [expanded, setExpanded] = useState<readonly number[]>([]);
+  /** One player at a time can show their exact holdings. */
+  const [expanded, setExpanded] = useState<number | null>(null);
   const now = view.log.length;
   const fresh = selection.at === view;
   const { picks, paying } = fresh ? selection : NOTHING;
@@ -186,7 +187,9 @@ export function Table({ view, legal, names, onAction }: TableProps) {
         let y = rect.y + inset + (rect.height - 2 * inset) * down;
         if (anchor === 'hand' && card !== null && cards.includes(card)) {
           // The card's own place in the hand, as far as it is in sight.
-          const offset = HAND_PADDING + cards.indexOf(card) * (CARD_WIDTH + HAND_GAP) + CARD_WIDTH / 2 - scrolled.current.hand;
+          const stride = CARD_WIDTH + HAND_GAP;
+          const start = Math.max(HAND_PADDING, (rect.width - CARD_WIDTH - (cards.length - 1) * stride) / 2);
+          const offset = start + cards.indexOf(card) * stride + CARD_WIDTH / 2 - scrolled.current.hand;
           x = rect.x + Math.max(0, Math.min(rect.width, offset));
         } else if (anchor !== 'hand' && anchor !== `seat:${view.viewer}`) {
           // A place the board has scrolled out of sight is at the edge it went out by.
@@ -293,6 +296,43 @@ export function Table({ view, legal, names, onAction }: TableProps) {
     );
   };
 
+  const sides = opponents.length >= 3;
+  const north = sides ? opponents.slice(1, -1) : opponents;
+  const toggle = (seat: number) => setExpanded(expanded === seat ? null : seat);
+  const seatView = (seat: number, position: 'north' | 'west' | 'east') => {
+    const player = view.players[seat]!;
+    const open = expanded === seat;
+    return (
+      <Pressable key={seat} testID={`seat-${position}-${seat}`} ref={anchor(`seat:${seat}`)}
+        style={[styles.seat, seat === waitingOn && styles.active]}
+        accessibilityRole="button" accessibilityState={{ expanded: open }}
+        accessibilityLabel={[t(open ? 'board.hideHoldings' : 'board.showHoldings', { name: names[seat] ?? seat }),
+          t('board.hand', { count: player.handSize }), t('board.bank', { amount: bankTotal(player.bank) }), countries(view, seat, t)].join('. ')}
+        onPress={() => toggle(seat)}>
+        <BackFan count={player.handSize} />
+        <Text style={styles.name} numberOfLines={1}>{seat === waitingOn ? '● ' : ''}{names[seat]}  {completeCount(player.table)}/{view.options.countriesToWin}</Text>
+        <Text style={styles.stat}>{t('board.hand', { count: player.handSize })} · {t('board.bank', { amount: bankTotal(player.bank) })}</Text>
+        <Stacks table={player.table} />
+      </Pressable>
+    );
+  };
+  const detail = (seats: number[]) => {
+    if (expanded === null || !seats.includes(expanded)) return null;
+    const player = view.players[expanded]!;
+    return (
+      <Panel>
+        <Pressable onPress={() => setExpanded(null)} accessibilityRole="button">
+          <Text style={shared.name}>{t('board.hideHoldings', { name: names[expanded] ?? expanded })} ▴</Text>
+        </Pressable>
+        {holdings(expanded, readable)}
+        {!player.table.length && !player.bank.length && <Text style={shared.small}>{t('board.emptyHoldings')}</Text>}
+      </Panel>
+    );
+  };
+  const west = opponents[0]!;
+  const east = opponents[opponents.length - 1]!;
+  const me = view.players[view.viewer]!;
+  const ownOpen = expanded === view.viewer || !!pay;
   const recent = sinceLastTurn(view.log, view.viewer);
 
   return (
@@ -307,74 +347,48 @@ export function Table({ view, legal, names, onAction }: TableProps) {
         onScrollBeginDrag={() => (scrolled.current.touched = Date.now())}
         onScrollEndDrag={() => (scrolled.current.touched = Date.now())}
       >
-        <View style={styles.help}><RulesButton /></View>
-        <View style={[styles.row, styles.tableHeader]}>
+        <View style={styles.header}>
           <Text style={styles.target}>{t('board.goal', { count: view.options.countriesToWin })}</Text>
-          <View ref={anchor('deck')} style={styles.deck}>
-            {view.deckSize > 0 && <DeckBack />}
-            <Text style={shared.small}>{t('board.deck', { count: view.deckSize })}</Text>
-          </View>
+          <View style={styles.help}><RulesButton /></View>
         </View>
-
-        {/* What happened since the viewer's last turn, the latest last; a tap opens the log in full. */}
+        <View style={styles.row} onLayout={({ nativeEvent }) => {
+          for (const seat of north) scrolled.current.rows[seat] = nativeEvent.layout;
+        }}>
+          {north.map(seat => seatView(seat, 'north'))}
+        </View>
+        {detail(north)}
+        <View style={styles.row} onLayout={({ nativeEvent }) => {
+          if (sides) scrolled.current.rows[west] = scrolled.current.rows[east] = nativeEvent.layout;
+        }}>
+          {sides && seatView(west, 'west')}
+          <View ref={anchor('deck')} style={styles.deck}>
+            {view.deckSize > 0 && <DeckBack full />}
+            <Text style={styles.stat}>{t('board.deck', { count: view.deckSize })}</Text>
+          </View>
+          {sides && seatView(east, 'east')}
+        </View>
+        {sides && detail([west, east])}
         <Pressable style={styles.log} onPress={() => setLogOpen(true)} accessibilityLabel={t('board.openLog')}>
-          {recent.slice(-LOG_ENTRIES).map((entry, i, lines) => (
-            <Text key={recent.length - lines.length + i} style={i === lines.length - 1 ? styles.latest : shared.small} numberOfLines={2}>
-              {logLine(entry, names, t)}
-            </Text>
-          ))}
+          {recent.slice(-LOG_ENTRIES).map((entry, i) => <Text key={i} style={styles.latest} numberOfLines={2}>{logLine(entry, names, t)}</Text>)}
           <Text style={styles.more}>{t('board.since', { count: recent.length })} ▸</Text>
         </Pressable>
-
-        {/* An opponent is a summary; a tap expands it to their exact cities and bank, another folds it back. */}
-        {opponents.map((seat) => {
-          const player = view.players[seat]!;
-          const open = expanded.includes(seat);
-          return (
-            <Pressable
-              key={seat}
-              ref={anchor(`seat:${seat}`)}
-              onLayout={(event) => (scrolled.current.rows[seat] = event.nativeEvent.layout)}
-              accessibilityLabel={t(open ? 'board.hideHoldings' : 'board.showHoldings', { name: names[seat] ?? seat })}
-              onPress={() => setExpanded(open ? expanded.filter((other) => other !== seat) : [...expanded, seat])}
-            >
-              <Panel highlighted={seat === waitingOn}>
-                <View style={styles.row}>
-                  <Text style={shared.name}>
-                    {open ? '▾' : '▸'} {names[seat]}
-                  </Text>
-                  <Text style={shared.small}>
-                    {t('board.hand', { count: player.handSize })} · {t('board.bank', { amount: bankTotal(player.bank) })} · {countries(view, seat, t)}
-                  </Text>
-                </View>
-                {open && holdings(seat, readable)}
-                {open && player.table.length + player.bank.length === 0 && (
-                  <Text style={shared.small}>{t('board.emptyHoldings')}</Text>
-                )}
-                {!open && player.table.length > 0 && (
-                  <View style={shared.wrap}>
-                    {player.table.map((stack) => (
-                      <CountryView key={stack.country} stack={stack} active={perkActive(seat, stack.country)} />
-                    ))}
-                  </View>
-                )}
-              </Panel>
-            </Pressable>
-          );
-        })}
       </ScrollView>
 
       {/* The player's own side of the table, with an edge of its own: the board scrolls behind it. */}
       <ScrollView style={styles.own} contentContainerStyle={styles.ownContent} nestedScrollEnabled>
-        <Panel ref={anchor(`seat:${view.viewer}`)} highlighted={view.viewer === waitingOn} style={styles.mine}>
-          <View style={styles.row}>
-            <Text style={shared.name}>{names[view.viewer]}</Text>
-            <Text style={shared.small}>
-              {t('board.bank', { amount: bankTotal(view.players[view.viewer]!.bank) })} · {countries(view, view.viewer, t)}
-            </Text>
-          </View>
-          {holdings(view.viewer, tappable)}
-        </Panel>
+        <View ref={anchor(`seat:${view.viewer}`)} style={styles.mine}>
+          <Pressable style={styles.ownToggle} disabled={!!pay} onPress={() => toggle(view.viewer)} accessibilityRole="button"
+            accessibilityState={{ expanded: ownOpen }}>
+            <Text style={styles.name}>{ownOpen ? '▾' : '▸'} {names[view.viewer]} · {t('board.bank', { amount: bankTotal(me.bank) })} · {countries(view, view.viewer, t)}</Text>
+            {!ownOpen && <Stacks table={me.table} />}
+          </Pressable>
+          {ownOpen && (
+            <Panel>
+              {holdings(view.viewer, tappable)}
+              {!me.table.length && !me.bank.length && <Text style={shared.small}>{t('board.emptyHoldings')}</Text>}
+            </Panel>
+          )}
+        </View>
 
         <Text style={styles.prompt}>{pay?.text ?? veto?.text ?? promptText(view, names, t)}</Text>
         <View ref={anchor('hand')}>
@@ -386,9 +400,15 @@ export function Table({ view, legal, names, onAction }: TableProps) {
             scrollEventThrottle={16}
             onScroll={(event) => (scrolled.current.hand = event.nativeEvent.contentOffset.x)}
           >
-            {view.hand.map((id) => (
-              <CardView key={id} {...tappable(id)} />
-            ))}
+            {view.hand.map((id, i) => {
+              const offset = i - (view.hand.length - 1) / 2;
+              return (
+                <View key={id} style={{ marginLeft: i ? HAND_GAP : 0, zIndex: id === selected ? 1 : 0,
+                  transform: [{ translateY: id === selected ? -10 : Math.min(7, offset * offset) }, { rotate: `${Math.max(-10, Math.min(10, offset * 3))}deg` }] }}>
+                  <CardView {...tappable(id)} />
+                </View>
+              );
+            })}
           </ScrollView>
         </View>
         <View style={styles.actions}>
@@ -407,27 +427,28 @@ function countries(view: PlayerView, seat: number, t: Translate): string {
 }
 
 const styles = StyleSheet.create({
-  table: { flex: 1 },
-  // Opponents retain a reachable viewport; large own holdings and prompts scroll independently.
+  table: { flex: 1, backgroundColor: '#10554f' },
   scroll: { flex: 1, minHeight: '36%' },
-  board: { paddingHorizontal: 12, paddingBottom: 8, gap: 8 },
-  help: { alignItems: 'flex-end' },
-  own: { flexGrow: 0, flexShrink: 1, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.background },
-  ownContent: { paddingTop: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 },
-  tableHeader: { flexWrap: 'wrap', rowGap: 4 },
-  log: { gap: 2 },
-  latest: { color: colors.ink, fontSize: 12, fontWeight: '600' },
-  more: { color: colors.accent, fontSize: 12, fontWeight: '600' },
-  cards: { flexDirection: 'row', gap: 6 },
-  deck: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  mine: { marginHorizontal: 12 },
-  target: { color: colors.ink, fontSize: 16, fontWeight: '700' },
-  prompt: { color: colors.ink, fontSize: 14, fontWeight: '600', paddingHorizontal: 12, paddingTop: 8 },
-  // As tall as a card, even when empty, so that nothing moves when the last card is played.
-  hand: { flexGrow: 0, flexShrink: 0, height: CARD_HEIGHT + 16, paddingHorizontal: 12, paddingVertical: 8 },
-  // Room for two rows of buttons, so that the hand does not move on most selections; a longer prompt pushes it up.
-  // On a screen too short for it all, the choices of a prompt give way and scroll: its buttons stay in view.
-  actions: { flexShrink: 1, minHeight: 96 },
-  buttons: { paddingHorizontal: 12 },
+  board: { paddingHorizontal: 6, paddingBottom: 6, gap: 6, flexGrow: 1, justifyContent: 'space-evenly' },
+  help: { backgroundColor: '#fff5db', borderRadius: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  seat: { flex: 1, alignItems: 'center', paddingVertical: 3, borderRadius: 12, borderWidth: 1, borderColor: 'transparent' },
+  active: { backgroundColor: '#22665b', borderColor: '#ffcd69' },
+  name: { color: '#fff5db', textAlign: 'center', fontWeight: '700', fontSize: 14 },
+  stat: { color: '#e0eee2', textAlign: 'center', fontSize: 12 },
+  deck: { alignItems: 'center', gap: 5, width: 72 },
+  log: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  latest: { color: '#fff5db', fontSize: 13, textAlign: 'center' },
+  more: { color: '#ffcd69', fontSize: 12, fontWeight: '600' },
+  own: { flexGrow: 0, flexShrink: 1, borderTopWidth: 1, borderTopColor: '#629286', backgroundColor: '#0c4645' },
+  ownContent: { paddingTop: 6 },
+  ownToggle: { minHeight: 44, justifyContent: 'center' },
+  mine: { marginHorizontal: 10 },
+  target: { color: '#fff5db', fontSize: 16, fontWeight: '700', flexShrink: 1 },
+  prompt: { color: '#ffda80', fontSize: 14, fontWeight: '600', textAlign: 'center', paddingHorizontal: 12, paddingTop: 6 },
+  hand: { flexGrow: 0, flexShrink: 0, height: CARD_HEIGHT + 32 },
+  cards: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: HAND_PADDING },
+  actions: { backgroundColor: '#f3efe6', paddingVertical: 6 },
+  buttons: { paddingHorizontal: 12, justifyContent: 'center' },
 });

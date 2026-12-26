@@ -17,7 +17,7 @@ test('own holdings and prompts have a scrollable area independent of the opponen
   assert.ok(nodes(tree).some((node) => node.type?.name === 'DeckBack'));
   const own = nodes(tree).find((node) => node.props?.style?.borderTopWidth === 1);
   assert.equal(own.type, 'ScrollView', 'large own holdings must not overflow an unscrollable area');
-  assert.equal(nodes(tree).filter((node) => node.props?.accessibilityLabel?.endsWith('show cities and bank')).length, 4);
+  assert.equal(nodes(tree).filter((node) => node.props?.accessibilityLabel?.includes('show cities and bank')).length, 4);
 });
 
 test('same-log corrections invalidate pending card choices', () => {
@@ -207,3 +207,23 @@ for (const outcome of ['first refusal', 'later refusal', 'accepted boolean', 'on
     } finally { runtime.unmount(); }
   });
 }
+
+test('four seats wrap around the deck and only public holdings expand', () => {
+  const runtime = hooks();
+  const { Table } = loadComponent(new URL('../src/table/Table.tsx', import.meta.url).pathname, {
+    '../i18n/locale.tsx': englishLocale, react: runtime.react, 'react-native': native, 'react-native-reanimated': animated,
+    '../settings/feedback.ts': { signal() {} },
+  });
+  const view = viewFor(createGame({ players: 4, countriesToWin: 3 }, 3), 2);
+  view.players[3]!.table = [{ country: 'france', cities: ['paris', 'lyon'], upgrades: [], complete: false, toll: 2 }];
+  const render = () => nodes(runtime.render(() => Table({ view, legal: [], names: ['A', 'B', 'You', 'C'], onAction() {} })));
+  const seats = render().filter(n => n.props?.testID?.startsWith('seat-'));
+  assert.deepEqual(seats.map(n => n.props?.testID), ['seat-north-0', 'seat-west-3', 'seat-east-1']);
+  assert.deepEqual(seats.map(n => nodes(n).find(child => child.type?.name === 'BackFan').props.count), [5, 5, 5]);
+  const chips = () => render().filter(n => n.type?.name === 'Chip').map(n => n.props.id);
+  assert.deepEqual(chips(), []);
+  seats[1].props.onPress();
+  assert.deepEqual(chips(), ['paris', 'lyon']);
+  render().find(n => n.props?.testID === 'seat-west-3').props.onPress();
+  assert.deepEqual(chips(), []);
+});
