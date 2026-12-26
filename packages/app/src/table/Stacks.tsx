@@ -31,16 +31,17 @@ export function Stacks({ table }: { table: Holdings }) {
         const id = cities.find(city => !city.startsWith('wild-')) ?? cities[0]!;
         const art = cardArtwork[id.startsWith('wild-any-') ? 'wild-any' : id];
         const size = countrySize(country);
+        const name = countryName(country, t);
         return (
           <View key={country} style={styles.slot}>
             {cities.slice(1).map((city, i) => (
               <View key={city} style={[styles.paper, { top: (i + 1) * 2, left: i + 1 }]} />
             ))}
             <View style={[styles.paper, complete && styles.gold]}>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.band, { backgroundColor: countryColor(country) }]}>{countryName(country, t)}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.band, { backgroundColor: countryColor(country), fontSize: name.length > 6 ? 7 : 10 }]}>{name}</Text>
               {art && <Image accessible={false} source={art} style={styles.art} />}
               <Text style={styles.count} numberOfLines={1} adjustsFontSizeToFit>
-                {complete ? '✓ ' : ''}{cities.length}/{size}{upgrades.length ? ` +${upgrades.length}` : ''}
+                {complete && !upgrades.length ? '✓ ' : ''}{cities.length}/{size}{upgrades.length ? ` +${upgrades.length}` : ''}
               </Text>
             </View>
           </View>
@@ -53,9 +54,9 @@ export function Stacks({ table }: { table: Holdings }) {
 const styles = StyleSheet.create({
   fan: { height: 46, justifyContent: 'center', alignItems: 'center' },
   back: { position: 'absolute', width: 27, height: 38, borderRadius: 3, borderWidth: 1, borderColor: '#fff5db' },
-  rack: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 3, marginTop: 4 },
-  slot: { width: 48, height: 58 },
-  paper: { position: 'absolute', width: 45, height: 52, borderRadius: 4, padding: 2, backgroundColor: '#fff6df', borderColor: '#baae91', borderWidth: 0.5 },
+  rack: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 2, marginTop: 4 },
+  slot: { width: 47, height: 54 },
+  paper: { position: 'absolute', width: 44, height: 48, borderRadius: 4, padding: 2, backgroundColor: '#fff6df', borderColor: '#baae91', borderWidth: 0.5 },
   gold: { backgroundColor: '#ffd36e', borderColor: '#ebb031' },
   band: { fontSize: 10, lineHeight: 13, textAlign: 'center', fontWeight: '700', color: '#fff' },
   art: { width: '100%', flex: 1 },
