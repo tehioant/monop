@@ -27,7 +27,7 @@ export function act(state: GameState, ...actions: Action[]): GameState {
   return actions.reduce((s, action) => applyAction(s, actor(s), action), state);
 }
 
-/** Draws until the draw phase ends: from the deck while it has cards, else from the Market. */
+/** Draws until the draw phase ends. */
 export function drawAll(state: GameState): GameState {
   while (viewFor(state, 0).phase.kind === 'draw') state = act(state, legalActions(state, actor(state))[0]!);
   return state;
@@ -70,14 +70,14 @@ export function playOut(
 
 /**
  * A deck order for `createGame`'s setup. `hands` has one entry per seat: the cards that seat starts with
- * (padded to a full hand). `market` is the starting Market (padded too). Then `draws` are drawn from the deck
- * in order, then the rest of the deck. Padding prefers coins.
+ * (padded to a full hand). `draws` follow the hands in order, then the rest of the deck.
+ * Padding prefers coins.
  */
-export function stack(hands: CardId[][], draws: CardId[] = [], market: CardId[] = []): CardId[] {
-  const named = new Set([...hands.flat(), ...draws, ...market]);
+export function stack(hands: CardId[][], draws: CardId[] = []): CardId[] {
+  const named = new Set([...hands.flat(), ...draws]);
   const spare = CARDS.filter((card) => !named.has(card.id))
     .sort((a, b) => Number(b.kind === 'coin') - Number(a.kind === 'coin'))
     .map((card) => card.id);
   const dealt = hands.flatMap((hand) => [...hand, ...spare.splice(0, RULES.startingHand - hand.length)]);
-  return [...dealt, ...market, ...spare.splice(0, RULES.marketSize - market.length), ...draws, ...spare];
+  return [...dealt, ...draws, ...spare];
 }

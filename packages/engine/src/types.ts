@@ -69,8 +69,6 @@ export interface GameState {
   deck: CardId[];
   /** Top card last. */
   discard: CardId[];
-  /** Face-up cards a turn's draws may be taken from. Refilled from the deck; short only when the cards run out. */
-  market: CardId[];
   players: PlayerState[];
   /**
    * Whose turn it is, and the plays they have made in it; survives interrupts, unlike `phase.player`.
@@ -84,8 +82,6 @@ export interface GameState {
 export type Action =
   /** Take the top card of the deck. */
   | { type: 'draw' }
-  /** Take a face-up Market card instead; the Market is refilled from the deck at once. */
-  | { type: 'drawMarket'; card: CardId }
   /** `country` is given for a wild city, and only then: the country it is laid as. */
   | { type: 'lay'; card: CardId; country?: CountryId }
   /** Moves one of the player's laid wild cities to another of its countries. Free: uses no play. */
@@ -146,7 +142,6 @@ export interface PlayerView {
   }[];
   deckSize: number;
   discardTop: CardId | null;
-  market: CardId[];
   /**
    * Every country's perk, in card data order, and the players it is active for: those who hold the country
    * complete, for as long as they do. (Two players can, with wild cities.)

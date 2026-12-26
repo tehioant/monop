@@ -12,8 +12,7 @@ test("a city received as payment can complete a country and win the game", () =>
   const game: GameState = {
     options: { players: 2, countriesToWin: 3 },
     rng: 1,
-    deck: ["coin-2-1"],
-    market: ["coin-3-1", "coin-3-2", "coin-3-3"],
+    deck: ["coin-2-1", "coin-3-1", "coin-3-2", "coin-3-3"],
     discard: [],
     log: [],
     phase: { kind: "play", player: 1 },

@@ -26,7 +26,7 @@ function validAction(value: unknown, players: number): boolean {
   if (!record(value)) return false;
   switch (value.type) {
     case 'draw': case 'decline': case 'endTurn': return keys(value, ['type']);
-    case 'drawMarket': case 'bank': case 'pay': case 'discard':
+    case 'bank': case 'pay': case 'discard':
       return keys(value, ['type', 'card']) && card(value.card);
     case 'lay':
       return keys(value, ['type', 'card', 'country']) && card(value.card) &&
@@ -97,9 +97,10 @@ export function validState(value: unknown): boolean {
   const players = view.players.length;
   return RULES.playerCounts.includes(players) && view.options.players === players && goal(view.options.countriesToWin) &&
     seat(view.viewer, players) && every(view.hand, card) && count(view.deckSize) &&
-    (view.discardTop === null || card(view.discardTop)) && every(view.market, card) &&
+    (view.discardTop === null || card(view.discardTop)) &&
     view.players.every(player => record(player) && count(player.handSize) && every(player.bank, card) &&
-      every(player.table, stack => record(stack) && country(stack.country) && every(stack.cities, card) &&
+      every(player.table, stack => record(stack) && country(stack.country) &&
+        Array.isArray(stack.cities) && stack.cities.length > 0 && stack.cities.every(card) &&
         every(stack.upgrades, card) && typeof stack.complete === 'boolean' && count(stack.toll))) &&
     every(view.perks, perk => record(perk) && country(perk.country) && countries.get(perk.country) === perk.perk &&
       every(perk.activeFor, item => seat(item, players))) &&

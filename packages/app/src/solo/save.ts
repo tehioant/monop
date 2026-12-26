@@ -1,13 +1,14 @@
 // The saved solo game: what is written on the device and what is accepted back. No React, no I/O.
 
+import { restoreGame } from '@atlas/engine';
 import { createBot } from '@atlas/bots';
 import { botToMove, playBot, soloLegal, type SoloGame } from './solo.ts';
 
 /**
  * The version of the saved shape: a `SoloGame`, the engine's `GameState` included.
- * Raise it whenever that shape changes, so that a game saved before the change is discarded instead of resumed.
+ * Raise it whenever that shape changes, so that a game saved before the change is rejected unless explicitly migrated.
  */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export function serialize(game: SoloGame): string {
   return JSON.stringify({ version: SAVE_VERSION, game });
@@ -20,7 +21,9 @@ export function serialize(game: SoloGame): string {
 export function deserialize(text: string): SoloGame | null {
   try {
     const { version, game } = JSON.parse(text) as { version: unknown; game: SoloGame };
-    return version === SAVE_VERSION && playable(game) ? game : null;
+    if (version === 1 && 'market' in game.state) game.state = restoreGame(game.state);
+    else if (version !== SAVE_VERSION || 'market' in game.state) return null;
+    return playable(game) ? game : null;
   } catch {
     return null;
   }

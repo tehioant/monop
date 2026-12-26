@@ -78,7 +78,7 @@ test('French actions, log, aim, payment and Veto keep canonical intents and lite
     viewer: 0, options: { players: 2, countriesToWin: 3 }, hand: ['raid-1', 'veto-1'],
     players: [{ handSize: 2, bank: ['coin-5-1'], table: [] }, { handSize: 0, bank: [], table: [
       { country: 'uk', cities: ['london'], upgrades: [], complete: false, toll: 1 },
-    ] }], deckSize: 0, market: [], discardTop: null, perks: [],
+    ] }], deckSize: 0, discardTop: null, perks: [],
     turn: { player: 0, playsLeft: 2 }, phase: { kind: 'play', player: 0 }, log: [],
   };
   const raid: Action = { type: 'play', card: 'raid-1', target: 1, city: 'london' };

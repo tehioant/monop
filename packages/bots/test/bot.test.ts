@@ -63,7 +63,6 @@ test("at every level a bot returns one of the legal actions, in every phase, unt
     // Draw source, plays, payment, veto responses, wild city moves and discard all came up.
     for (const type of [
       "draw",
-      "drawMarket",
       "lay",
       "bank",
       "play",

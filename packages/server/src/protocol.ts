@@ -11,7 +11,8 @@ import type { Action, PlayerId, PlayerView } from '@atlas/engine';
 // Version 2 requires welcome.resumed and per-seat status, and supports resync.
 // A v2 client cannot safely recover against v1 (which rejects resync).
 // Older clients reject the new seat status, so both peers must update.
-export const PROTOCOL_VERSION = 3;
+// Version 4 removes the public market and its draw action.
+export const PROTOCOL_VERSION = 4;
 
 /**
  * A client sends something, a `ping` if nothing else, at least this often. The server closes a connection it has

@@ -11,12 +11,13 @@ const malformed: [string, (m: any) => void][] = [
   ['incomplete view', m => { m.view = { players: [], hand: [], log: [], phase: { kind: 'not-a-phase' } }; }],
   ['unknown phase', m => { m.view.phase = { kind: 'future', player: 0 }; }],
   ['unknown action', m => { m.legalActions = [{ type: 'future' }]; }],
-  ...['options', 'market', 'perks', 'turn'].map(key => [`missing ${key}`, (m: any) => { delete m.view[key]; }] as [string, (m: any) => void]),
+  ...['options', 'deckSize', 'discardTop', 'perks', 'turn'].map(key => [`missing ${key}`, (m: any) => { delete m.view[key]; }] as [string, (m: any) => void]),
   ['viewer bounds', m => { m.view.viewer = 2; }],
   ['turn seat', m => { m.view.turn.player = -1; }],
   ['options mismatch', m => { m.view.options.players = 3; }],
   ['bank collection', m => { m.view.players[0].bank = null; }],
   ['table fields', m => { m.view.players[0].table = [{ country: 'france', cities: ['paris'] }]; }],
+  ['empty country stack', m => { m.view.players[1].table = [{ country: 'france', cities: [], upgrades: [], complete: false, toll: 0 }]; }],
   ['unknown card', m => { m.view.hand = ['unknown']; }],
   ['unknown country', m => { m.view.perks[0].country = 'unknown'; }],
   ['unknown perk', m => { m.view.perks[0].perk = 'unknown'; }],
@@ -76,7 +77,7 @@ test('wire accepts known action and log payloads with nested table collections',
   const m = packet();
   m.view.players[0]!.table = [{ country: 'france', cities: ['paris'], upgrades: ['upgrade-1'], complete: false, toll: 4 }];
   const actions = [
-    { type: 'draw' }, { type: 'drawMarket', card: 'paris' }, { type: 'lay', card: 'paris' },
+    { type: 'draw' }, { type: 'lay', card: 'paris' },
     { type: 'lay', card: 'wild-any-1', country: 'france' }, { type: 'reassign', card: 'wild-any-1', country: 'france' },
     { type: 'bank', card: 'coin-2-1' }, { type: 'pay', card: 'paris' }, { type: 'discard', card: 'paris' },
     { type: 'endTurn' }, { type: 'decline' }, { type: 'play', card: 'veto-1' },
@@ -93,8 +94,8 @@ test('wire accepts known action and log payloads with nested table collections',
   ] } };
   assert.deepEqual(decode(JSON.stringify(full)), full);
 });
-test('wire refuses the v2 predecessor and preserves its update error', () => {
-  assert.equal(v, 3);
+test('wire refuses the v3 predecessor and preserves its update error', () => {
+  assert.equal(v, 4);
   const refusal = { v: v - 1, type: 'error', code: 'unsupported_version', message: 'Update required' };
   assert.deepEqual(decode(JSON.stringify(refusal)), refusal);
   assert.deepEqual(decode(JSON.stringify({ v: v - 1, type: 'state' })), { type: 'error', code: 'unsupported_version', message: '' });

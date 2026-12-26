@@ -33,7 +33,7 @@ Game mechanics are free to use; names, card text, art and trade dress are not.
 10 countries are needed so that 5 is reachable. Whether Long works at 5 players (half the map for one player) is checked by simulation; if not, Long is limited to 2–4 players.
 
 **Turn:**
-1. Draw 2 cards — from the deck or from the **Market** (3 face-up cards, refilled immediately). *Own mechanic #1.*
+1. Draw only from the deck. Normally draw 2 cards; on your first turn draw your zero-based seat number instead.
 2. Play up to 3 cards: lay a city, bank a card as coin, or play an action.
 3. Discard down to 7.
 
@@ -53,7 +53,7 @@ Game mechanics are free to use; names, card text, art and trade dress are not.
 | Windfall | Draw 2 extra cards | — |
 | Upgrade | Attach to a complete country to raise its toll | Airport, Landmark |
 
-**Country perks** *(own mechanic #2)*: each complete country grants a passive ability while held, e.g. draw 3 instead of 2, play 4 cards per turn, your first Veto each game returns to your hand. Which perk goes to which country is assigned during balancing and kept neutral (no national stereotypes). This makes which countries you chase a strategic choice rather than a pure race.
+**Country perks**: each complete country grants a passive ability while held, e.g. draw 3 instead of 2, play 4 cards per turn, your first Veto each game returns to your hand. Which perk goes to which country is assigned during balancing and kept neutral (no national stereotypes). This makes which countries you chase a strategic choice rather than a pure race.
 
 **Payment rules:** pay from bank and/or laid cities, no change given, payer chooses cards; cities received go straight to the table.
 
@@ -118,7 +118,7 @@ repo (pnpm workspaces, TypeScript)
 
 ## 5. Screens
 
-Home · New solo game (players, difficulty, countries to win) · Create/join room (host picks countries to win) · Lobby (shows the setting) · **Table** (hand, own sets, bank, opponents' areas, market, action log, turn timer) · Target/payment/veto prompts · Results · Tutorial · Rules · Settings · Account.
+Home · New solo game (players, difficulty, countries to win) · Create/join room (host picks countries to win) · Lobby (shows the setting) · **Table** (hand, own sets, bank, opponents' areas, deck, action log, turn timer) · Target/payment/veto prompts · Results · Tutorial · Rules · Settings · Account.
 
 The table is the hard design problem: up to 5 players' sets on a phone. Plan: own area always expanded, opponents as compact summaries (set progress pips + bank total) that expand on tap. Portrait only for MVP.
 
@@ -161,4 +161,4 @@ Total ≈ 4–5 months. M1–M3 give a fun offline game with no backend cost; on
 2. Monetization: paid app, free + cosmetics IAP, or free + ads with a one-time removal. Recommendation: free, no ads, cosmetics after launch.
 3. Art: commission an illustrator, or a purely graphic style done in-house.
 4. Player cap: 4 or 5.
-5. Keep both own mechanics (Market, country perks) or start with one to simplify balancing.
+5. Reassess balance with deck-only draws and country perks.
