@@ -30,8 +30,6 @@ export interface TableProps {
   onAction: (action: Action) => boolean | void;
 }
 
-const LOG_ENTRIES = 1;
-
 /** What the player has picked but not sent: all of it is dropped by a cancel, and nothing reaches the game. */
 interface Selection {
   /** The view the picks were made in: authoritative corrections also invalidate them. */
@@ -334,6 +332,7 @@ export function Table({ view, legal, names, onAction }: TableProps) {
   const me = view.players[view.viewer]!;
   const ownOpen = expanded === view.viewer || !!pay;
   const recent = sinceLastTurn(view.log, view.viewer);
+  const latest = recent.at(-1);
 
   return (
     <View ref={anchor('table')} style={styles.table}>
@@ -358,7 +357,9 @@ export function Table({ view, legal, names, onAction }: TableProps) {
         </View>
         {detail(north)}
         <View style={styles.row} onLayout={({ nativeEvent }) => {
-          if (sides) scrolled.current.rows[west] = scrolled.current.rows[east] = nativeEvent.layout;
+          if (!sides) return;
+          scrolled.current.rows[west] = nativeEvent.layout;
+          scrolled.current.rows[east] = nativeEvent.layout;
         }}>
           {sides && seatView(west, 'west')}
           <View ref={anchor('deck')} style={styles.deck}>
@@ -369,7 +370,7 @@ export function Table({ view, legal, names, onAction }: TableProps) {
         </View>
         {sides && detail([west, east])}
         <Pressable style={styles.log} onPress={() => setLogOpen(true)} accessibilityLabel={t('board.openLog')}>
-          {recent.slice(-LOG_ENTRIES).map((entry, i) => <Text key={i} style={styles.latest} numberOfLines={2}>{logLine(entry, names, t)}</Text>)}
+          {latest && <Text style={styles.latest} numberOfLines={2}>{logLine(latest, names, t)}</Text>}
           <Text style={styles.more}>{t('board.since', { count: recent.length })} ▸</Text>
         </Pressable>
       </ScrollView>
